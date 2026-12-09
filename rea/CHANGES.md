@@ -12,6 +12,7 @@
 - `install.sh`：默认安装 radare2 6.2.6（`--radare2 FILE` 用已下载的包），删除 ish.2 装的 r2ghidra 5.9.8，并卸载 Alpine 的 radare2 5.9.8 包（有漏洞的版本；`--keep-apk-radare2` 保留，此时 `/usr/local/bin` 仍排在 `/usr/bin` 前面）。运行依赖不再 `apk add radare2`。`--no-r2ghidra` / `REA_ISH_NO_R2GHIDRA=1` 照旧。
 - `rea-ish`：radare2 引擎（`R2IDA_R2`）和 `execute_rizin_command`（`REA_RIZIN_COMMAND`）固定用 `/opt/radare2/bin/radare2`，不受 PATH 影响；r2ghidra 在 `/opt/radare2/lib/radare2/*/` 下查找。`pdg` 默认、`pdc` 回退不变。
 - `r2_ida_mcp.py`：默认用 `/opt/radare2/bin/radare2`；用到的 radare2 JSON（`ij`、`aflj`、`izj`、`iSSj`、`afij`、`pdfj`、`axffj`、`axtj`）在 6.2.6 下由 CI 逐项检查。
+- radare2 上游 5.9.8 → 6.2.6 中和大文件相关的改进（来自上游各版本说明，未在 ish 上实测）：`aaa` 的 noreturn 传播从三次方复杂度改掉（上游一例 17 分钟 → 23 秒）；调用约定和 clobbered 寄存器加缓存（约快 20%）；函数/基本块结构变小、基本块改用 RVec；符号过滤只建一次（加载快约 20%）；大文件异常类型查找变快；修复多处 ELF 解析器内存暴涨；`aae` 分块读取减少 ESIL 模拟内存。r2ghidra（`pdg`）本身的开销基本不变。
 - CI：新增 radare2 构建 + 测试（全新容器、不装 apk radare2）；第二遍安装测试先 `apk add radare2`（5.9.8）再装，确认被替换；新增 **ish 模拟器测试**：用 AOJIT 录制所用的 CLI ish（与 Minis Root 同一内核、JIT 和补丁）和 App 自带 rootfs，在 ish 里跑 radare2 6.2.6（`r2 -v`、打开 ELF、`aaa`、`pdf`、`pdg`、`r2_ida_mcp.py` 三种伪代码路径），再跑 `install.sh` + `rea-ish decompile`。
 
 ## 7.0.0-ish.2
