@@ -146,6 +146,13 @@ jobs:
     needs: radare2
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 120
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      tag: ${{ steps.v.outputs.tag }}
+      upstream: ${{ steps.v.outputs.upstream }}
+      commit: ${{ steps.v.outputs.commit }}
+      r2ghidra: ${{ steps.v.outputs.r2ghidra }}
+      radare2: ${{ steps.v.outputs.radare2 }}
     steps:
       - uses: actions/checkout@v4
 
@@ -248,12 +255,24 @@ jobs:
           retention-days: 3
           compression-level: 0
 
+  # Publish only after the alpine:3.21 tests (build) and the ish guest test pass.
+  publish:
+    needs: [build, ish-guest]
+    if: (github.event_name == 'workflow_dispatch' && inputs.release) || startsWith(github.ref, 'refs/tags/rea-v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: rea-ish-${{ needs.build.outputs.version }}-alpine3.21-aarch64
+          path: .
       - name: Publish Release
-        if: (github.event_name == 'workflow_dispatch' && inputs.release) || startsWith(github.ref, 'refs/tags/rea-v')
         env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.v.outputs.tag }}
-          V: ${{ steps.v.outputs.version }}
+          # the workflow token got HTTP 403 creating releases here (2026-12-05);
+          # a repository secret RELEASE_PAT (contents: write) is used when set
+          GH_TOKEN: ${{ secrets.RELEASE_PAT || github.token }}
+          TAG: ${{ needs.build.outputs.tag }}
+          V: ${{ needs.build.outputs.version }}
         run: |
           set -eu
           if [ "${GITHUB_REF_TYPE}" = tag ] && [ "${GITHUB_REF_NAME}" != "$TAG" ]; then
@@ -263,15 +282,15 @@ jobs:
           tools=$(wc -w < out/test/rea-ish-tools.txt 2>/dev/null || echo "?")
           tools_frida=$(wc -w < out/test-frida/rea-ish-tools.txt 2>/dev/null || echo "?")
           {
-            echo "REA（rea-agents）${{ steps.v.outputs.upstream }} 的 Minis Root / iSH 适配版（Alpine 3.21 aarch64，musl），作为 MCP 服务器给 Minis 使用。说明见 [rea/README.md](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/blob/${GITHUB_SHA}/rea/README.md)。"
+            echo "REA（rea-agents）${{ needs.build.outputs.upstream }} 的 Minis Root / iSH 适配版（Alpine 3.21 aarch64，musl），作为 MCP 服务器给 Minis 使用。说明见 [rea/README.md](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/blob/${GITHUB_SHA}/rea/README.md)。"
             echo
             # this version's section of rea/CHANGES.md
             awk -v v="## $V" '$0 == v {on=1; next} on && /^## / {exit} on' rea/CHANGES.md
             echo
-            echo "- 静态分析：radare2（通过 ida-pro-mcp 协议接入 REA 的 IDA provider），radare2 ${{ steps.v.outputs.radare2 }}（源码编译，装在 \`/opt/radare2\`），伪代码默认用 r2ghidra（Ghidra 反编译器，radare2 原生插件 \`pdg\`，无 JVM，${{ steps.v.outputs.r2ghidra }}），失败时回退 \`pdc\`；动态：Frida 16.1.4（\`sh install.sh --with-frida\`，需手机 frida-server 16.1.4）"
+            echo "- 静态分析：radare2（通过 ida-pro-mcp 协议接入 REA 的 IDA provider），radare2 ${{ needs.build.outputs.radare2 }}（源码编译，装在 \`/opt/radare2\`），伪代码默认用 r2ghidra（Ghidra 反编译器，radare2 原生插件 \`pdg\`，无 JVM，${{ needs.build.outputs.r2ghidra }}），失败时回退 \`pdc\`；动态：Frida 16.1.4（\`sh install.sh --with-frida\`，需手机 frida-server 16.1.4）"
             echo "- 安装：\`sh install.sh\`（在线，默认连同 r2ghidra；\`--no-r2ghidra\` 跳过）或 \`sh install.sh --bundle rea-ish-$V-alpine3.21-aarch64.tar.zst\`（离线，r2ghidra 包放在同一目录）"
-            echo "- CI 冒烟测试通过，stdio MCP 列出 $tools 个工具（未装 Frida 客户端）/ $tools_frida 个（装了 Frida 16.1.4 客户端）；Frida shim 的会话/脚本流程用 mock 测试，真实 Frida 16.1.4 客户端在 CI 中能加载并枚举本机设备，但从未连接真实 frida-server。尚未在真机 iSH 上测试。"
-            echo "- 上游：[morluto/rea](https://github.com/morluto/rea) \`${{ steps.v.outputs.upstream }}\`（\`${{ steps.v.outputs.commit }}\`），MIT；[radareorg/radare2](https://github.com/radareorg/radare2) \`${{ steps.v.outputs.radare2 }}\`，LGPL-3.0；[radareorg/r2ghidra](https://github.com/radareorg/r2ghidra) \`${{ steps.v.outputs.r2ghidra }}\`，LGPL-3.0（含 Ghidra 反编译器，Apache-2.0）"
+            echo "- CI 冒烟测试通过，stdio MCP 列出 $tools 个工具（未装 Frida 客户端）/ $tools_frida 个（装了 Frida 16.1.4 客户端）；Frida shim 的会话/脚本流程用 mock 测试，真实 Frida 16.1.4 客户端在 CI 中能加载并枚举本机设备，但从未连接真实 frida-server。radare2 / r2ghidra / \`rea-ish decompile\` 另在 CI 的 ish 虚拟机（与 Minis Root 同一 ish 内核和 JIT 的命令行版，App 自带 rootfs）中测试通过；尚未在真机 iSH 上测试。"
+            echo "- 上游：[morluto/rea](https://github.com/morluto/rea) \`${{ needs.build.outputs.upstream }}\`（\`${{ needs.build.outputs.commit }}\`），MIT；[radareorg/radare2](https://github.com/radareorg/radare2) \`${{ needs.build.outputs.radare2 }}\`，LGPL-3.0；[radareorg/r2ghidra](https://github.com/radareorg/r2ghidra) \`${{ needs.build.outputs.r2ghidra }}\`，LGPL-3.0（含 Ghidra 反编译器，Apache-2.0）"
             echo "- 构建：run [${GITHUB_RUN_ID}](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID})，源码 \`rea/\` @ \`${GITHUB_SHA}\`"
             echo
             echo '```'
