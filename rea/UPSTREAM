@@ -2,9 +2,14 @@
 REA_UPSTREAM_REPO=https://github.com/morluto/rea.git
 REA_UPSTREAM_TAG=rea-agents-7.0.0
 REA_UPSTREAM_COMMIT=fc6867c5145d81031fe7637a56b75e4b720f20c9
-REA_ISH_VERSION=7.0.0-ish.2
-# r2ghidra (Ghidra decompiler as a native radare2 plugin) for Alpine 3.21's radare2
-R2GHIDRA_TAG=5.9.8
-R2GHIDRA_COMMIT=f344178e448f7552e5d6641a84c7ad7b9a8b7690
-R2GHIDRA_R2_VERSION=5.9.8
-R2_ALPINE_PKG=5.9.8-r0
+REA_ISH_VERSION=7.0.0-ish.3
+# radare2 built from source for Alpine 3.21 aarch64 musl (Alpine 3.21 only has
+# 5.9.8, affected by the code execution on crafted files fixed in 6.2.2);
+# installed under R2_PREFIX, next to (not over) any apk radare2.
+R2_TAG=6.2.6
+R2_COMMIT=06a7c9d35468676cc3fe6ea299885cf53aa8ad9b
+R2_PREFIX=/opt/radare2
+# r2ghidra (Ghidra decompiler as a native radare2 plugin) for that radare2
+R2GHIDRA_TAG=6.2.6
+R2GHIDRA_COMMIT=5f5e607bb9cfc8aefbb7a0f21735263716379fec
+R2GHIDRA_R2_VERSION=6.2.6

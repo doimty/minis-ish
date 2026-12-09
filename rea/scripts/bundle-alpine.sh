@@ -17,7 +17,7 @@ NODE_PTY_VERSION=1.1.0
 [ "$ID" = alpine ] || { echo "run inside Alpine" >&2; exit 1; }
 [ "$(uname -m)" = aarch64 ] || { echo "run on aarch64" >&2; exit 1; }
 
-apk add --no-cache nodejs npm python3 radare2 procps-ng file binutils jq libstdc++ \
+apk add --no-cache nodejs npm python3 procps-ng file binutils jq libstdc++ \
   zstd tar make g++ linux-headers >/dev/null
 
 rm -rf "$PREFIX"
@@ -61,7 +61,7 @@ cat > "$PREFIX/BUILD-INFO.json" <<JSON
   "built_on": "$(. /etc/os-release; echo "$PRETTY_NAME") $(uname -m)",
   "node": "$(node -v)",
   "npm": "$(npm -v)",
-  "radare2_at_build": "$(radare2 -v | head -1)",
+  "radare2": "$R2_TAG ($R2_PREFIX, release asset rea-radare2-$R2_TAG-alpine3.21-aarch64.tar.zst)",
   "node_pty": "$NODE_PTY_VERSION (built from source for musl)",
   "source_commit": "${GITHUB_SHA:-unknown}"
 }

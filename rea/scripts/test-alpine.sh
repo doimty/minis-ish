@@ -22,9 +22,21 @@ command -v rea-ish >/dev/null || fail "rea-ish not on PATH"
 PKG=/opt/rea-ish/lib/node_modules/rea-agents
 T=$(mktemp -d)
 
+. "$HERE/UPSTREAM"
 say "== versions"
 say "$(rea-ish --version 2>&1 | head -1) / $(node -v) / $(radare2 -v | head -1)"
 rea-ish --ish-env | tee -a "$LOG"
+
+say "== radare2 $R2_TAG from install.sh ($R2_PREFIX)"
+[ "$(radare2 -H R2_VERSION)" = "$R2_TAG" ] || fail "radare2 on PATH is $(radare2 -H R2_VERSION 2>&1), expected $R2_TAG"
+[ "$(readlink -f "$(command -v radare2)")" = "$(readlink -f "$R2_PREFIX/bin/radare2")" ] || fail "radare2 on PATH is $(command -v radare2), not $R2_PREFIX"
+rea-ish --ish-env | grep -qx "R2IDA_R2=$R2_PREFIX/bin/radare2" || fail "rea-ish does not point R2IDA_R2 at $R2_PREFIX"
+rea-ish --ish-env | grep -qx "REA_RIZIN_COMMAND=$R2_PREFIX/bin/radare2" || fail "rea-ish does not point REA_RIZIN_COMMAND at $R2_PREFIX"
+if [ "${REA_ISH_EXPECT_APK_R2_REMOVED:-}" = 1 ]; then
+  apk info -e radare2 >/dev/null 2>&1 && fail "install.sh left apk radare2 installed"
+  [ ! -e /usr/bin/radare2 ] || fail "/usr/bin/radare2 still there"
+  say "apk radare2 5.9.8 replaced: ok"
+fi
 
 say "== doctor (rea-ish doctor --json)"
 rea-ish doctor --json > "$T/doctor.json" || true

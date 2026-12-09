@@ -2,6 +2,18 @@
 
 发布时工作流把当前版本的一节放进 Release 说明。
 
+## 7.0.0-ish.3
+
+变化（相对 rea-v7.0.0-ish.2）：
+
+- **radare2 升级到 6.2.6**（radareorg/radare2，修复 6.2.2 之前打开特制文件可执行任意代码的漏洞）。Alpine 3.21 只有 radare2 5.9.8，所以 6.2.6 在 CI 的 `alpine:3.21`（aarch64，musl）中从源码编译，作为单独附件 `rea-radare2-6.2.6-alpine3.21-aarch64.tar.zst` 发布：装在 `/opt/radare2`（带 rpath，不碰 `/usr`），`/usr/local/bin` 里放 `r2`、`radare2`、`rabin2` 等链接，文件清单在 `/usr/share/doc/rea-radare2/FILES`。
+- ish 兼容的编译选项：`-march=armv8-a` 基线指令集；`--without-ptrace-wrap`；不用 libuv / OpenSSL / 系统 capstone（用 radare2 自带的 capstone v5），运行时只依赖 musl；radare2 本身不用 io_uring / seccomp / memfd，`cfg.sandbox` 保持默认关闭。
+- **r2ghidra 升级到 6.2.6**，针对上面的 radare2 6.2.6 编译，仍只带 AARCH64、ARM（含 Thumb）、x86（32/64）的 SLEIGH 规格；插件在 `/opt/radare2/lib/radare2/6.2.6/core_ghidra.so`。
+- `install.sh`：默认安装 radare2 6.2.6（`--radare2 FILE` 用已下载的包），删除 ish.2 装的 r2ghidra 5.9.8，并卸载 Alpine 的 radare2 5.9.8 包（有漏洞的版本；`--keep-apk-radare2` 保留，此时 `/usr/local/bin` 仍排在 `/usr/bin` 前面）。运行依赖不再 `apk add radare2`。`--no-r2ghidra` / `REA_ISH_NO_R2GHIDRA=1` 照旧。
+- `rea-ish`：radare2 引擎（`R2IDA_R2`）和 `execute_rizin_command`（`REA_RIZIN_COMMAND`）固定用 `/opt/radare2/bin/radare2`，不受 PATH 影响；r2ghidra 在 `/opt/radare2/lib/radare2/*/` 下查找。`pdg` 默认、`pdc` 回退不变。
+- `r2_ida_mcp.py`：默认用 `/opt/radare2/bin/radare2`；用到的 radare2 JSON（`ij`、`aflj`、`izj`、`iSSj`、`afij`、`pdfj`、`axffj`、`axtj`）在 6.2.6 下由 CI 逐项检查。
+- CI：新增 radare2 构建 + 测试（全新容器、不装 apk radare2）；第二遍安装测试先 `apk add radare2`（5.9.8）再装，确认被替换；新增 **ish 虚拟机测试**：用 AOJIT 录制所用的 CLI ish（与 Minis Root 同一内核、JIT 和补丁）和 App 自带 rootfs，在 ish 里跑 radare2 6.2.6（`r2 -v`、打开 ELF、`aaa`、`pdf`、`pdg`、`r2_ida_mcp.py` 三种伪代码路径），再跑 `install.sh` + `rea-ish decompile`。
+
 ## 7.0.0-ish.2
 
 变化（相对 rea-v7.0.0-ish.1）：

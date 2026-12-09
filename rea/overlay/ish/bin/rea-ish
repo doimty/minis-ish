@@ -25,6 +25,14 @@ REA_JS="$PKG_DIR/scripts/rea.mjs"
 : "${REA_ISH_CONFIG_DIR:=${XDG_CONFIG_HOME:-${HOME:-/root}/.config}/rea-ish}"
 
 # --- radare2 engine behind REA's IDA "database supervisor" provider ---------
+# radare2 6.2.6 from install.sh lives in /opt/radare2 (Alpine 3.21's own
+# radare2 is 5.9.8); use it explicitly so a PATH without /usr/local/bin, or a
+# leftover apk radare2 in /usr/bin, never decides which radare2 runs.
+REA_ISH_R2_PREFIX=${REA_ISH_R2_PREFIX:-/opt/radare2}
+if [ -z "${R2IDA_R2:-}" ] && [ -x "$REA_ISH_R2_PREFIX/bin/radare2" ]; then
+  R2IDA_R2=$REA_ISH_R2_PREFIX/bin/radare2
+fi
+[ -n "${R2IDA_R2:-}" ] && export R2IDA_R2
 R2_SERVER="$ISH_DIR/r2-ida-mcp/r2_ida_mcp.py"
 if [ -z "${REA_IDA_MCP_CONFIG:-}" ]; then
   mkdir -p "$REA_ISH_CONFIG_DIR"
@@ -41,7 +49,7 @@ export REA_IDA_MCP_CONFIG
 export REA_ANALYSIS_PROVIDER R2IDA_MAX_SESSIONS
 # Raw radare2 access (execute_rizin_command): segments, bytes, search, patching.
 if [ -z "${REA_RIZIN_COMMAND:-}" ]; then
-  REA_RIZIN_COMMAND=$(command -v radare2 || command -v r2 || true)
+  REA_RIZIN_COMMAND=${R2IDA_R2:-$(command -v radare2 || command -v r2 || true)}
 fi
 [ -n "$REA_RIZIN_COMMAND" ] && export REA_RIZIN_COMMAND
 
@@ -49,7 +57,7 @@ fi
 # installed (install.sh does that by default), else radare2's own `pdc`.
 # r2_ida_mcp.py falls back to pdc when pdg fails or prints nothing.
 R2GHIDRA_PLUGIN=
-for p in /usr/lib/radare2/*/core_ghidra.so "${HOME:-/root}"/.local/share/radare2/plugins/core_ghidra.so; do
+for p in "$REA_ISH_R2_PREFIX"/lib/radare2/*/core_ghidra.so "${HOME:-/root}"/.local/share/radare2/plugins/core_ghidra.so; do
   if [ -f "$p" ]; then R2GHIDRA_PLUGIN=$p; break; fi
 done
 if [ -z "${R2IDA_DECOMPILER:-}" ]; then
@@ -114,7 +122,7 @@ if [ "${1:-}" = "--ish-env" ]; then
   for v in REA_ANALYSIS_PROVIDER REA_IDA_MCP_CONFIG REA_RIZIN_COMMAND REA_FRIDA_PYTHON REA_FRIDA_REMOTE \
     NODE_OPTIONS UV_THREADPOOL_SIZE REA_MCP_INITIALIZE_BUDGET_MS REA_MCP_TOOLS_LIST_BUDGET_MS \
     REA_MCP_FIRST_CATALOG_BUDGET_MS REA_MCP_DOCTOR_DEADLINE_MS REA_REGEX_WORKER_HEAP_REQUEST_MIB \
-    REA_DEBUGGER_MAX_SESSIONS R2IDA_MAX_SESSIONS R2IDA_DECOMPILER SLEIGHHOME; do
+    REA_DEBUGGER_MAX_SESSIONS R2IDA_MAX_SESSIONS R2IDA_R2 R2IDA_DECOMPILER SLEIGHHOME; do
     eval "printf '%s=%s\n' $v \"\${$v:-}\""
   done
   printf 'r2ghidra plugin: %s\n' "${R2GHIDRA_PLUGIN:-not installed}"

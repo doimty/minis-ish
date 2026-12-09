@@ -23,12 +23,19 @@ Modifications (2026, doimty):
   - overlay/ish/bin/rea-ish, hidden-tools.txt, tests/: launcher, tool
     filtering and tests for the ish profile; pseudocode through r2ghidra
     (pdg) when installed, with a pdc fallback in r2_ida_mcp.py.
-  - scripts/build-r2ghidra.sh: builds r2ghidra for Alpine 3.21's radare2.
+  - scripts/build-radare2.sh, scripts/build-r2ghidra.sh: build radare2 and
+    r2ghidra for Alpine 3.21 aarch64 (musl).
 
-Third-party programs distributed as a separate release asset
-(rea-r2ghidra-<r2ver>-alpine3.21-aarch64.tar.zst), unmodified, built from
-source by scripts/build-r2ghidra.sh:
-  r2ghidra   https://github.com/radareorg/r2ghidra (tag 5.9.8)
+Third-party programs distributed as separate release assets, unmodified,
+built from source:
+  rea-radare2-<ver>-alpine3.21-aarch64.tar.zst (scripts/build-radare2.sh):
+  radare2    https://github.com/radareorg/radare2 (tag 6.2.6), with its
+             bundled third-party code (capstone, sdb, QuickJS, ...)
+             GNU Lesser General Public License v3.0 (LGPL-3.0) and the
+             licenses of the bundled components
+  Its license text is installed in /usr/share/doc/rea-radare2/.
+  rea-r2ghidra-<r2ver>-alpine3.21-aarch64.tar.zst (scripts/build-r2ghidra.sh):
+  r2ghidra   https://github.com/radareorg/r2ghidra (tag 6.2.6)
              GNU Lesser General Public License v3.0 (LGPL-3.0)
   Ghidra decompiler and SLEIGH processor specifications, via
              https://github.com/radareorg/ghidra-native (from NSA's Ghidra,
@@ -37,5 +44,5 @@ source by scripts/build-r2ghidra.sh:
   Their license texts are installed in /usr/share/doc/rea-r2ghidra/.
 
 Third-party programs used at run time but not distributed by this directory:
-  radare2 (LGPL-3.0), Frida (wxWindows Library Licence 3.1), Node.js (MIT),
+  Frida (wxWindows Library Licence 3.1), Node.js (MIT),
   Python (PSF), installed from Alpine packages or the frida-v16.1.4 release.

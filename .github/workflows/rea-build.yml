@@ -31,11 +31,15 @@ defaults:
     shell: bash -eo pipefail {0}
 
 jobs:
-  # r2ghidra (Ghidra's C++ decompiler as a native radare2 plugin, `pdg`) for
-  # Alpine 3.21's radare2 5.9.8 package; SLEIGH specs for AARCH64, ARM, x86.
-  r2ghidra:
+  # radare2 (built from source: Alpine 3.21 only has 5.9.8) and r2ghidra
+  # (Ghidra's C++ decompiler as a native radare2 plugin, `pdg`) built against
+  # it, both for Alpine 3.21 aarch64 musl; SLEIGH specs for AARCH64, ARM, x86.
+  radare2:
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 120
+    timeout-minutes: 150
+    outputs:
+      r2: ${{ steps.v.outputs.r2 }}
+      r2g: ${{ steps.v.outputs.r2g }}
     steps:
       - uses: actions/checkout@v4
 
@@ -43,54 +47,113 @@ jobs:
         id: v
         run: |
           . rea/UPSTREAM
-          echo "name=rea-r2ghidra-$R2GHIDRA_R2_VERSION-alpine3.21-aarch64.tar.zst" >> "$GITHUB_OUTPUT"
+          echo "r2=rea-radare2-$R2_TAG-alpine3.21-aarch64.tar.zst" >> "$GITHUB_OUTPUT"
+          echo "r2g=rea-r2ghidra-$R2GHIDRA_R2_VERSION-alpine3.21-aarch64.tar.zst" >> "$GITHUB_OUTPUT"
 
       - name: Cache
         id: cache
         uses: actions/cache@v4
         with:
-          path: out/r2ghidra/${{ steps.v.outputs.name }}
-          key: r2ghidra-${{ hashFiles('rea/UPSTREAM', 'rea/scripts/build-r2ghidra.sh') }}
+          path: |
+            out/radare2/${{ steps.v.outputs.r2 }}
+            out/radare2/${{ steps.v.outputs.r2g }}
+          key: radare2-r2ghidra-${{ hashFiles('rea/UPSTREAM', 'rea/scripts/build-radare2.sh', 'rea/scripts/build-r2ghidra.sh') }}
 
-      - name: Build r2ghidra in alpine:3.21
+      - name: Build radare2 + r2ghidra in alpine:3.21
         if: steps.cache.outputs.cache-hit != 'true'
         run: |
           docker run --rm --platform linux/arm64 \
             -v "$GITHUB_WORKSPACE:/w" -w /w \
-            -e GITHUB_SHA -e GITHUB_SERVER_URL -e GITHUB_REPOSITORY -e OUT=/w/out/r2ghidra \
-            alpine:3.21 sh -euc 'sh rea/scripts/build-r2ghidra.sh' 2>&1 | tee r2ghidra-build.log
+            -e GITHUB_SHA -e GITHUB_SERVER_URL -e GITHUB_REPOSITORY -e OUT=/w/out/radare2 \
+            alpine:3.21 sh -euc 'sh rea/scripts/build-radare2.sh && sh rea/scripts/build-r2ghidra.sh' 2>&1 | tee radare2-build.log
           sudo chown -R "$(id -u):$(id -g)" out
 
-      - name: Test pdg in a fresh alpine:3.21 (aarch64, x86-64, x86, Thumb)
+      - name: Test radare2 + pdg in a fresh alpine:3.21 (aarch64, x86-64, x86, Thumb)
         run: |
           docker run --rm --platform linux/arm64 \
-            -v "$GITHUB_WORKSPACE:/w" -w /root -e OUT=/w/out/r2ghidra-test \
-            alpine:3.21 sh -euc 'sh /w/rea/scripts/test-r2ghidra.sh "/w/out/r2ghidra/${{ steps.v.outputs.name }}"' 2>&1 | tee r2ghidra-test.log
-          grep -q '^ALL R2GHIDRA CHECKS PASSED$' r2ghidra-test.log
-          ls -la out/r2ghidra
+            -v "$GITHUB_WORKSPACE:/w" -w /root -e OUT=/w/out/radare2-test \
+            alpine:3.21 sh -euc 'sh /w/rea/scripts/test-radare2.sh "/w/out/radare2/${{ steps.v.outputs.r2 }}" "/w/out/radare2/${{ steps.v.outputs.r2g }}"' 2>&1 | tee radare2-test.log
+          grep -q '^ALL RADARE2 CHECKS PASSED$' radare2-test.log
+          sudo chown -R "$(id -u):$(id -g)" out
+          ls -la out/radare2
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: rea-r2ghidra
+          name: rea-radare2
           path: |
-            out/r2ghidra/
-            r2ghidra-build.log
-            r2ghidra-test.log
+            out/radare2/
+            out/radare2-test/
+            radare2-build.log
+            radare2-test.log
+          if-no-files-found: warn
+
+  # The same radare2 + r2ghidra inside a real ish guest: the CLI ish the AOJIT
+  # recorder uses (Minis Root's kernel + JIT, aojit/scripts/build_recorder.sh)
+  # on the app's rootfs; then REA itself (install.sh + rea-ish decompile).
+  ish-guest:
+    needs: [radare2, build]
+    runs-on: macos-26
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - name: ish commit
+        id: ish
+        run: echo "commit=$(python3 -c "import json; print(json.load(open('aojit/images.json'))['ish']['commit'])")" >> "$GITHUB_OUTPUT"
+      # same key as aojit-record.yml's recorder job: reuse its build when cached
+      - name: Cache the recorder
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: recorder
+          key: aojit-recorder-${{ steps.ish.outputs.commit }}-${{ hashFiles('aojit/scripts/build_recorder.sh', 'aojit/scripts/prepare_rootfs.sh', 'aojit/ish-patches/*.patch') }}-macos26
+      - name: Build tools
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: brew install meson ninja libarchive pkg-config lld llvm
+      - name: Build the CLI ish (aojit/scripts/build_recorder.sh) and the app rootfs
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          bash aojit/scripts/build_recorder.sh recorder
+          bash aojit/scripts/prepare_rootfs.sh recorder/fakefsify recorder/rootfs
+      - uses: actions/download-artifact@v4
+        with:
+          name: rea-radare2
+          path: r2
+      - uses: actions/download-artifact@v4
+        with:
+          name: rea-ish-bundle
+          path: bundle
+      - name: radare2 + r2ghidra + REA in the ish guest
+        run: |
+          # a long host name overflows the guest utsname field (see build_recorder.sh)
+          sudo scutil --set HostName reaish; sudo scutil --set LocalHostName reaish; sudo hostname reaish
+          sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize
+          OUT=out/ish-guest bash rea/scripts/test-ish-guest.sh recorder \
+            "r2/out/radare2/${{ needs.radare2.outputs.r2 }}" "r2/out/radare2/${{ needs.radare2.outputs.r2g }}" \
+            r2/out/radare2-test/hello-aarch64 "$(ls bundle/rea-ish-*-alpine3.21-aarch64.tar.zst)" 2>&1 | tee ish-guest.log
+          grep -q '^ALL ISH GUEST R2 CHECKS PASSED$' ish-guest.log
+          grep -q '^ISH GUEST REA CHECK PASSED$' ish-guest.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rea-ish-guest
+          path: |
+            ish-guest.log
+            out/ish-guest/
           if-no-files-found: warn
 
   build:
-    needs: r2ghidra
+    needs: radare2
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
 
-      - name: Fetch the r2ghidra tarball
+      - name: Fetch the radare2 + r2ghidra tarballs
         uses: actions/download-artifact@v4
         with:
-          name: rea-r2ghidra
-          path: r2g
+          name: rea-radare2
+          path: r2
 
       - name: Version
         id: v
@@ -100,8 +163,10 @@ jobs:
           echo "tag=rea-v$REA_ISH_VERSION" >> "$GITHUB_OUTPUT"
           echo "upstream=$REA_UPSTREAM_TAG" >> "$GITHUB_OUTPUT"
           echo "commit=$REA_UPSTREAM_COMMIT" >> "$GITHUB_OUTPUT"
+          echo "r2=rea-radare2-$R2_TAG-alpine3.21-aarch64.tar.zst" >> "$GITHUB_OUTPUT"
           echo "r2g=rea-r2ghidra-$R2GHIDRA_R2_VERSION-alpine3.21-aarch64.tar.zst" >> "$GITHUB_OUTPUT"
           echo "r2ghidra=$R2GHIDRA_TAG" >> "$GITHUB_OUTPUT"
+          echo "radare2=$R2_TAG" >> "$GITHUB_OUTPUT"
 
       # REA's source build (TypeScript compile, skill metadata) requires the
       # Node release pinned in upstream .nvmrc; the npm pack output is pure JS.
@@ -123,8 +188,8 @@ jobs:
               sh rea/scripts/bundle-alpine.sh "out/rea/rea-agents-${{ steps.v.outputs.version }}.tgz"
             ' 2>&1 | tee -a build.log
           sudo chown -R "$(id -u):$(id -g)" out
-          # install.sh picks up the r2ghidra tarball next to the bundle
-          cp "r2g/out/r2ghidra/${{ steps.v.outputs.r2g }}" out/rea/
+          # install.sh picks up the radare2 and r2ghidra tarballs next to the bundle
+          cp "r2/out/radare2/${{ steps.v.outputs.r2 }}" "r2/out/radare2/${{ steps.v.outputs.r2g }}" out/rea/
           ls -la out/rea
 
       - name: Test the bundle in a fresh alpine:3.21
@@ -138,13 +203,13 @@ jobs:
             ' 2>&1 | tee test.log
           grep -q '^ALL REA-ISH CHECKS PASSED$' test.log
 
-      - name: Test again with Frida 16.1.4 (install.sh --with-frida, release frida-v16.1.4)
+      - name: Test again with Frida 16.1.4 (install.sh --with-frida), over an apk radare2 5.9.8 install.sh must replace
         run: |
           mkdir -p out/test-frida
           docker run --rm --platform linux/arm64 \
-            -v "$GITHUB_WORKSPACE:/w" -w /root -e OUT=/w/out/test-frida -e REA_ISH_INSTALL_ARGS=--with-frida \
+            -v "$GITHUB_WORKSPACE:/w" -w /root -e OUT=/w/out/test-frida -e REA_ISH_INSTALL_ARGS=--with-frida -e REA_ISH_EXPECT_APK_R2_REMOVED=1 \
             alpine:3.21 sh -euc '
-              apk add --no-cache curl >/dev/null
+              apk add --no-cache curl radare2 >/dev/null
               sh /w/rea/scripts/test-alpine.sh "/w/out/rea/rea-ish-${{ steps.v.outputs.version }}-alpine3.21-aarch64.tar.zst"
             ' 2>&1 | tee test-frida.log
           grep -q '^ALL REA-ISH CHECKS PASSED$' test-frida.log
@@ -156,7 +221,7 @@ jobs:
           set -eu
           mkdir -p dist
           V=${{ steps.v.outputs.version }}
-          cp "out/rea/rea-ish-$V-alpine3.21-aarch64.tar.zst" "out/rea/rea-agents-$V.tgz" "out/rea/${{ steps.v.outputs.r2g }}" dist/ 2>/dev/null || true
+          cp "out/rea/rea-ish-$V-alpine3.21-aarch64.tar.zst" "out/rea/rea-agents-$V.tgz" "out/rea/${{ steps.v.outputs.r2 }}" "out/rea/${{ steps.v.outputs.r2g }}" dist/ 2>/dev/null || true
           cp rea/scripts/install.sh rea/minis/mcp-stdio.json rea/minis/mcp-http.json dist/
           (cd dist && sha256sum * > SHA256SUMS && cat SHA256SUMS)
 
@@ -170,10 +235,18 @@ jobs:
             build.log
             test.log
             test-frida.log
-            r2g/r2ghidra-test.log
+            r2/radare2-test.log
             out/test/
             out/test-frida/
           if-no-files-found: warn
+
+      - name: Upload the bundle for the ish guest test
+        uses: actions/upload-artifact@v4
+        with:
+          name: rea-ish-bundle
+          path: out/rea/rea-ish-${{ steps.v.outputs.version }}-alpine3.21-aarch64.tar.zst
+          retention-days: 3
+          compression-level: 0
 
       - name: Publish Release
         if: (github.event_name == 'workflow_dispatch' && inputs.release) || startsWith(github.ref, 'refs/tags/rea-v')
@@ -195,10 +268,10 @@ jobs:
             # this version's section of rea/CHANGES.md
             awk -v v="## $V" '$0 == v {on=1; next} on && /^## / {exit} on' rea/CHANGES.md
             echo
-            echo "- 静态分析：radare2（通过 ida-pro-mcp 协议接入 REA 的 IDA provider），伪代码默认用 r2ghidra（Ghidra 反编译器，radare2 原生插件 \`pdg\`，无 JVM，${{ steps.v.outputs.r2ghidra }}），失败时回退 \`pdc\`；动态：Frida 16.1.4（\`sh install.sh --with-frida\`，需手机 frida-server 16.1.4）"
+            echo "- 静态分析：radare2（通过 ida-pro-mcp 协议接入 REA 的 IDA provider），radare2 ${{ steps.v.outputs.radare2 }}（源码编译，装在 \`/opt/radare2\`），伪代码默认用 r2ghidra（Ghidra 反编译器，radare2 原生插件 \`pdg\`，无 JVM，${{ steps.v.outputs.r2ghidra }}），失败时回退 \`pdc\`；动态：Frida 16.1.4（\`sh install.sh --with-frida\`，需手机 frida-server 16.1.4）"
             echo "- 安装：\`sh install.sh\`（在线，默认连同 r2ghidra；\`--no-r2ghidra\` 跳过）或 \`sh install.sh --bundle rea-ish-$V-alpine3.21-aarch64.tar.zst\`（离线，r2ghidra 包放在同一目录）"
             echo "- CI 冒烟测试通过，stdio MCP 列出 $tools 个工具（未装 Frida 客户端）/ $tools_frida 个（装了 Frida 16.1.4 客户端）；Frida shim 的会话/脚本流程用 mock 测试，真实 Frida 16.1.4 客户端在 CI 中能加载并枚举本机设备，但从未连接真实 frida-server。尚未在真机 iSH 上测试。"
-            echo "- 上游：[morluto/rea](https://github.com/morluto/rea) \`${{ steps.v.outputs.upstream }}\`（\`${{ steps.v.outputs.commit }}\`），MIT；[radareorg/r2ghidra](https://github.com/radareorg/r2ghidra) \`${{ steps.v.outputs.r2ghidra }}\`，LGPL-3.0（含 Ghidra 反编译器，Apache-2.0）"
+            echo "- 上游：[morluto/rea](https://github.com/morluto/rea) \`${{ steps.v.outputs.upstream }}\`（\`${{ steps.v.outputs.commit }}\`），MIT；[radareorg/radare2](https://github.com/radareorg/radare2) \`${{ steps.v.outputs.radare2 }}\`，LGPL-3.0；[radareorg/r2ghidra](https://github.com/radareorg/r2ghidra) \`${{ steps.v.outputs.r2ghidra }}\`，LGPL-3.0（含 Ghidra 反编译器，Apache-2.0）"
             echo "- 构建：run [${GITHUB_RUN_ID}](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID})，源码 \`rea/\` @ \`${GITHUB_SHA}\`"
             echo
             echo '```'

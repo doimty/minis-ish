@@ -15,7 +15,7 @@ Transport: MCP over stdio, newline-delimited JSON-RPC 2.0. Pure stdlib; radare2
 is driven through ``r2 -q0`` pipes (the same protocol r2pipe uses).
 
 Environment:
-  R2IDA_R2          radare2 executable (default: radare2 / r2 on PATH)
+  R2IDA_R2          radare2 executable (default: /opt/radare2/bin/radare2, else radare2 / r2 on PATH)
   R2IDA_ANALYSIS    analysis command run after open (default: "aaa" for files
                     up to R2IDA_AAA_MAX_BYTES, otherwise "aa;aac")
   R2IDA_AAA_MAX_BYTES  size threshold for the default (default 4194304)
@@ -87,11 +87,15 @@ def find_r2() -> str:
     explicit = os.environ.get("R2IDA_R2")
     if explicit:
         return explicit
+    # rea-ish's radare2 6.x build (install.sh); Alpine 3.21's own is 5.9.8
+    bundled = "/opt/radare2/bin/radare2"
+    if os.access(bundled, os.X_OK):
+        return bundled
     for name in ("radare2", "r2"):
         found = shutil.which(name)
         if found:
             return found
-    raise RuntimeError("radare2 was not found on PATH; apk add radare2")
+    raise RuntimeError("radare2 was not found (/opt/radare2 or PATH); run rea-ish's install.sh")
 
 
 class R2:
