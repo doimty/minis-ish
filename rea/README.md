@@ -91,7 +91,7 @@ sh install.sh --bundle rea-ish-7.0.0-ish.3-alpine3.21-aarch64.tar.zst
 
 ## 限制
 
-- **尚未在真机 Minis / iSH 上测试**（包括 r2ghidra 在 ish 模拟下的速度和内存），只在 Alpine 3.21 aarch64 chroot 和 CI 容器中通过：doctor 健康；stdio MCP 18 个核心调用；HTTP MCP 141 个工具（含 Frida 150 个）；frida-shim 对 mock 7/7，真实 Frida 16.1.4 客户端导入 2/2。
+- **尚未在真机 Minis / iSH 上测试**。CI 在 Alpine 3.21 aarch64 容器中通过：doctor 健康；stdio MCP 18 个核心调用；HTTP MCP 141 个工具（含 Frida 150 个）；frida-shim 对 mock 7/7，真实 Frida 16.1.4 客户端导入 2/2。另在 **ish 模拟器**（`ish-guest` job：与 Minis Root 同一 ish 内核、JIT 和补丁的命令行版，在 macOS runner 上跑，App 自带 rootfs）中通过：radare2 6.2.6 `r2 -v`、打开 ELF、`aaa` + `pdf`、`pdg`、`r2_ida_mcp.py` 的 `pdg` / 回退 / `pdc`，以及替换 apk radare2 5.9.8 的 `install.sh --bundle` 和 `rea-ish decompile`（测试用的是小 ELF；runner 是 Apple M 系列 CPU，手机上会慢得多）。Frida 在 ish 里没有测。
 - radare2 找不到某些**直接调用者**（callers / 交叉引用不如 IDA、Ghidra 完整）。伪代码装了 r2ghidra 时是 Ghidra 反编译器的输出（类型、变量依赖 radare2 的分析，不如完整 Ghidra 工程），否则为 `pdc` 水平。
 - r2ghidra 对大函数很吃内存和时间；单次调用仍受 `REA_ISH_R2_TIMEOUT_MS` 限制，内存紧张或太慢时设 `R2IDA_DECOMPILER=pdc`。r2ghidra 只认同版本的 radare2（6.2.6）；两者一起发布、一起升级。`~/.local/share/radare2/plugins` 里自己装的旧版插件（如 r2pm 装的 5.9.8 插件）会和 6.2.6 不兼容，需删除。
 - Frida：shim 的设备、进程、会话、脚本流程只对 mock（`overlay/ish/tests/fake_frida`）测过；CI 中真实的 Frida 16.1.4 Python 客户端能通过 shim 加载并枚举本机设备，但**从未连接真实 frida-server**。客户端 16.1.4 必须配合 frida-server 16.1.4。

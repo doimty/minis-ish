@@ -289,7 +289,7 @@ jobs:
             echo
             echo "- 静态分析：radare2（通过 ida-pro-mcp 协议接入 REA 的 IDA provider），radare2 ${{ needs.build.outputs.radare2 }}（源码编译，装在 \`/opt/radare2\`），伪代码默认用 r2ghidra（Ghidra 反编译器，radare2 原生插件 \`pdg\`，无 JVM，${{ needs.build.outputs.r2ghidra }}），失败时回退 \`pdc\`；动态：Frida 16.1.4（\`sh install.sh --with-frida\`，需手机 frida-server 16.1.4）"
             echo "- 安装：\`sh install.sh\`（在线，默认连同 r2ghidra；\`--no-r2ghidra\` 跳过）或 \`sh install.sh --bundle rea-ish-$V-alpine3.21-aarch64.tar.zst\`（离线，r2ghidra 包放在同一目录）"
-            echo "- CI 冒烟测试通过，stdio MCP 列出 $tools 个工具（未装 Frida 客户端）/ $tools_frida 个（装了 Frida 16.1.4 客户端）；Frida shim 的会话/脚本流程用 mock 测试，真实 Frida 16.1.4 客户端在 CI 中能加载并枚举本机设备，但从未连接真实 frida-server。radare2 / r2ghidra / \`rea-ish decompile\` 另在 CI 的 ish 虚拟机（与 Minis Root 同一 ish 内核和 JIT 的命令行版，App 自带 rootfs）中测试通过；尚未在真机 iSH 上测试。"
+            echo "- CI 冒烟测试通过，stdio MCP 列出 $tools 个工具（未装 Frida 客户端）/ $tools_frida 个（装了 Frida 16.1.4 客户端）；Frida shim 的会话/脚本流程用 mock 测试，真实 Frida 16.1.4 客户端在 CI 中能加载并枚举本机设备，但从未连接真实 frida-server。radare2 / r2ghidra / \`rea-ish decompile\` 另在 CI 的 ish 模拟器（与 Minis Root 同一 ish 内核和 JIT 的命令行版，App 自带 rootfs）中测试通过；尚未在真机 iSH 上测试。"
             echo "- 上游：[morluto/rea](https://github.com/morluto/rea) \`${{ needs.build.outputs.upstream }}\`（\`${{ needs.build.outputs.commit }}\`），MIT；[radareorg/radare2](https://github.com/radareorg/radare2) \`${{ needs.build.outputs.radare2 }}\`，LGPL-3.0；[radareorg/r2ghidra](https://github.com/radareorg/r2ghidra) \`${{ needs.build.outputs.r2ghidra }}\`，LGPL-3.0（含 Ghidra 反编译器，Apache-2.0）"
             echo "- 构建：run [${GITHUB_RUN_ID}](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID})，源码 \`rea/\` @ \`${GITHUB_SHA}\`"
             echo
