@@ -21,7 +21,8 @@ WORK=${WORK:-/tmp/r2ghidra-build}
 [ "$(uname -m)" = aarch64 ] || { echo "run on aarch64" >&2; exit 1; }
 
 # r2 plugins must match the radare2 ABI exactly: build against our radare2.
-apk add --no-cache build-base git pkgconf patch linux-headers zstd tar file >/dev/null
+# python3: ghidra-native applies its patches with scripts/apply_patches.py
+apk add --no-cache build-base git pkgconf patch linux-headers zstd tar file python3 >/dev/null
 [ -x "$R2_PREFIX/bin/radare2" ] && [ -d "$R2_PREFIX/include/libr" ] \
   || { echo "radare2 with headers not in $R2_PREFIX: run build-radare2.sh first" >&2; exit 1; }
 export PATH="$R2_PREFIX/bin:$PATH" PKG_CONFIG_PATH="$R2_PREFIX/lib/pkgconfig"
