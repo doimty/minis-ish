@@ -61,7 +61,7 @@ cat > "$PREFIX/BUILD-INFO.json" <<JSON
   "built_on": "$(. /etc/os-release; echo "$PRETTY_NAME") $(uname -m)",
   "node": "$(node -v)",
   "npm": "$(npm -v)",
-  "radare2": "$R2_TAG ($R2_PREFIX, release asset rea-radare2-$R2_TAG-alpine3.21-aarch64.tar.zst)",
+  "radare2": "$R2_TAG ($R2_PREFIX, release asset rea-radare2-$R2_PKG_VERSION-alpine3.21-aarch64.tar.zst)",
   "node_pty": "$NODE_PTY_VERSION (built from source for musl)",
   "source_commit": "${GITHUB_SHA:-unknown}"
 }
