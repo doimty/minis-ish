@@ -141,4 +141,22 @@ pdg "$T/x86_64.o" sym.main
 pdg "$T/x86_64.o" sym.sum
 pdg "$T/i386.o" sym.sum
 pdg "$T/thumb.o" sym.sum
+
+# CVE-2026-145173 (radareorg/radare2#27494, fixed by e7cd9b8 =
+# rea/patches/radare2/0001): opening a crafted RPRJ project whose MAPS entry
+# is r2pipe://<cmd> ran <cmd> through system(3). The upstream PoC with the
+# command replaced by `touch /tmp/r2-pwn1` (same length) must not create the
+# file and must log the skipped map.
+say "== CVE-2026-145173: RPRJ r2pipe:// map URI is not executed"
+python3 -c "import sys; open(sys.argv[1], 'wb').write(bytes.fromhex('5250524a060000002a00000007000000007232706970653a2f2f746f756368202f746d702f72322d70776e31006e616d650034000000000000001d00000001000000000000000000000001000000000000000000000000000000010000000000000000000000'))" "$T/poc.rprj"
+cp "$T/poc.rprj" "$OUT/poc-r2pipe.rprj"
+rm -f /tmp/r2-pwn1
+timeout 30 r2 -N -q "$T/poc.rprj" < /dev/null > "$T/poc.out" 2> "$T/poc.err" || true
+sleep 1
+cat "$T/poc.err" | tee -a "$LOG"
+[ ! -e /tmp/r2-pwn1 ] || fail "CVE-2026-145173: the r2pipe:// map in the RPRJ ran its command"
+grep -q 'disallowed URI handler' "$T/poc.err" || fail "CVE-2026-145173: no 'disallowed URI handler' warning (patch not applied?)"
+say "OK RPRJ r2pipe:// map skipped, command not run"
+grep -q '0001-CVE-2026-145173' /usr/share/doc/rea-radare2/BUILD-INFO.json || fail "BUILD-INFO.json does not list the CVE-2026-145173 patch"
+say "BUILD-INFO patches: $(sed -n 's/.*"patches": \(\[[^]]*\]\).*/\1/p' /usr/share/doc/rea-radare2/BUILD-INFO.json)"
 say "ALL RADARE2 CHECKS PASSED"

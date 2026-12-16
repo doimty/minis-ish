@@ -93,6 +93,15 @@ for m in pdg fallback pdc; do
   head -25 /tmp/mcp-$m.txt
   [ $rc = 0 ] && echo "OK r2_ida_mcp $m ($(( $(date +%s) - t0 ))s)" || echo "FAIL: r2_ida_mcp $m (rc $rc)"
 done
+# CVE-2026-145173: a crafted RPRJ whose map URI is r2pipe://touch /tmp/r2-pwn1
+echo "== CVE-2026-145173 RPRJ r2pipe:// map"
+python3 -c "import sys; open(sys.argv[1], 'wb').write(bytes.fromhex('5250524a060000002a00000007000000007232706970653a2f2f746f756368202f746d702f72322d70776e31006e616d650034000000000000001d00000001000000000000000000000001000000000000000000000000000000010000000000000000000000'))" /tmp/rt/poc.rprj
+rm -f /tmp/r2-pwn1
+r2 -N -q /tmp/rt/poc.rprj < /dev/null > /tmp/poc.out 2> /tmp/poc.err
+sleep 1; cat /tmp/poc.err
+if [ -e /tmp/r2-pwn1 ]; then echo "FAIL: CVE-2026-145173 r2pipe map ran its command"
+elif grep -q 'disallowed URI handler' /tmp/poc.err; then echo "OK rprj r2pipe blocked"
+else echo "FAIL: CVE-2026-145173 no disallowed URI warning"; fi
 echo "R2-GUEST-DONE"
 SH
 echo "== radare2 smoke in the guest"
@@ -103,7 +112,7 @@ cat "$OUT/r2-guest.log"
 echo "guest r2 run: $(( $(date +%s) - s ))s"
 grep -q '^R2-GUEST-DONE$' "$OUT/r2-guest.log" || die "guest run did not finish"
 grep -n 'FAIL' "$OUT/r2-guest.log" && die "radare2 check failed in the ish guest"
-for k in "OK pdf" "OK r2ghidra listed" "OK pdg" "OK pdg main" "OK r2_ida_mcp pdg" "OK r2_ida_mcp fallback" "OK r2_ida_mcp pdc"; do
+for k in "OK pdf" "OK r2ghidra listed" "OK pdg" "OK pdg main" "OK r2_ida_mcp pdg" "OK r2_ida_mcp fallback" "OK r2_ida_mcp pdc" "OK rprj r2pipe blocked"; do
   grep -q "^$k" "$OUT/r2-guest.log" || die "missing: $k"
 done
 echo "ALL ISH GUEST R2 CHECKS PASSED"

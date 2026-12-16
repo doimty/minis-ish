@@ -14,6 +14,12 @@
 # Alpine 3.21 only packages radare2 5.9.8, which is affected by the code
 # execution on crafted files fixed in radare2 6.2.2.
 #
+# Patches: rea/patches/radare2/*.patch are applied in order on top of $R2_TAG
+# (git apply, no fuzz); the asset is named after $R2_PKG_VERSION (e.g.
+# 6.2.6-p1) and BUILD-INFO.json lists the patches. 0001 is the upstream fix
+# e7cd9b8 for CVE-2026-145173 (command execution through r2pipe:// and other
+# io URIs in the MAPS of a crafted RPRJ project, radare2 6.1.6-6.2.6).
+#
 # ish (Minis Root's iSH, an aarch64 emulator) choices:
 #   * -march=armv8-a: baseline ISA only (no -march=native / later extensions);
 #     everything else is Alpine's default toolchain, the same one whose
@@ -46,6 +52,14 @@ git clone -q --depth 1 -b "$R2_TAG" https://github.com/radareorg/radare2 "$WORK/
 cd "$WORK/radare2"
 commit=$(git rev-parse HEAD)
 [ "$commit" = "$R2_COMMIT" ] || { echo "radare2 $R2_TAG is $commit, expected $R2_COMMIT" >&2; exit 1; }
+patches=
+for p in "$HERE"/patches/radare2/*.patch; do
+  [ -e "$p" ] || continue
+  git apply --check "$p" || { echo "patch $(basename "$p") does not apply to radare2 $R2_TAG" >&2; exit 1; }
+  git apply "$p"
+  echo "applied $(basename "$p")"
+  patches="$patches${patches:+, }\"$(basename "$p")\""
+done
 
 export CFLAGS="-O2 -march=armv8-a -fstack-clash-protection"
 ./configure --prefix="$R2_PREFIX" --with-rpath --without-ptrace-wrap > "$WORK/configure.log" 2>&1 \
@@ -97,6 +111,7 @@ cat > "$DOC/BUILD-INFO.json" <<JSON
 {
   "radare2": {"repository": "https://github.com/radareorg/radare2", "tag": "$R2_TAG", "commit": "$commit", "capstone": "$cap_commit"},
   "prefix": "$R2_PREFIX",
+  "version": "$R2_PKG_VERSION", "patches": [$patches],
   "configure": "--prefix=$R2_PREFIX --with-rpath --without-ptrace-wrap",
   "cflags": "$CFLAGS",
   "needed": "$(echo $needed)",
@@ -107,7 +122,7 @@ JSON
 cat "$DOC/BUILD-INFO.json"
 (cd "$STAGE" && find . \( -type f -o -type l \) | sed 's|^\./|/|' | sort > "$DOC/FILES")
 
-NAME=rea-radare2-$ver-alpine3.21-aarch64.tar.zst
+NAME=rea-radare2-$R2_PKG_VERSION-alpine3.21-aarch64.tar.zst
 (cd "$STAGE" && tar --owner=0 --group=0 --numeric-owner -cf - opt usr) | zstd -19 -T0 -q -o "$OUT/$NAME" -f
 du -sh "$S" "$S/lib" "$S/bin"
 echo "runtime libraries needed (besides libr_*): $needed"

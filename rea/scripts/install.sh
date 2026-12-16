@@ -20,7 +20,7 @@
 # /usr/share/doc/rea-radare2/FILES, /usr/share/doc/rea-r2ghidra/FILES.
 set -eu
 
-REA_ISH_VERSION=7.0.0-ish.3
+REA_ISH_VERSION=7.0.0-ish.4
 REPO=doimty/minis-ish
 TAG=rea-v$REA_ISH_VERSION
 NAME=rea-ish-$REA_ISH_VERSION-alpine3.21-aarch64.tar.zst
@@ -28,7 +28,9 @@ BASE=https://github.com/$REPO/releases/download/$TAG
 FRIDA_TAG=frida-v16.1.4
 R2_VERSION=6.2.6
 R2_PREFIX=/opt/radare2
-R2_NAME=rea-radare2-$R2_VERSION-alpine3.21-aarch64.tar.zst
+# 6.2.6 + rea-ish patches (p1: CVE-2026-145173 fix e7cd9b8); reports 6.2.6
+R2_PKG_VERSION=6.2.6-p1
+R2_NAME=rea-radare2-$R2_PKG_VERSION-alpine3.21-aarch64.tar.zst
 R2GHIDRA_R2_VERSION=$R2_VERSION
 R2G_NAME=rea-r2ghidra-$R2GHIDRA_R2_VERSION-alpine3.21-aarch64.tar.zst
 

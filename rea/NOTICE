@@ -26,10 +26,11 @@ Modifications (2026, doimty):
   - scripts/build-radare2.sh, scripts/build-r2ghidra.sh: build radare2 and
     r2ghidra for Alpine 3.21 aarch64 (musl).
 
-Third-party programs distributed as separate release assets, unmodified,
-built from source:
+Third-party programs distributed as separate release assets, built from
+source (r2ghidra unmodified; radare2 with the patches in patches/radare2/):
   rea-radare2-<ver>-alpine3.21-aarch64.tar.zst (scripts/build-radare2.sh):
-  radare2    https://github.com/radareorg/radare2 (tag 6.2.6), with its
+  radare2    https://github.com/radareorg/radare2 (tag 6.2.6, plus
+             patches/radare2/0001: upstream commit e7cd9b8, CVE-2026-145173), with its
              bundled third-party code (capstone, sdb, QuickJS, ...)
              GNU Lesser General Public License v3.0 (LGPL-3.0) and the
              licenses of the bundled components

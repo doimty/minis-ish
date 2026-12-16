@@ -47,7 +47,7 @@ jobs:
         id: v
         run: |
           . rea/UPSTREAM
-          echo "r2=rea-radare2-$R2_TAG-alpine3.21-aarch64.tar.zst" >> "$GITHUB_OUTPUT"
+          echo "r2=rea-radare2-$R2_PKG_VERSION-alpine3.21-aarch64.tar.zst" >> "$GITHUB_OUTPUT"
           echo "r2g=rea-r2ghidra-$R2GHIDRA_R2_VERSION-alpine3.21-aarch64.tar.zst" >> "$GITHUB_OUTPUT"
 
       - name: Cache
@@ -57,7 +57,7 @@ jobs:
           path: |
             out/radare2/${{ steps.v.outputs.r2 }}
             out/radare2/${{ steps.v.outputs.r2g }}
-          key: radare2-r2ghidra-${{ hashFiles('rea/UPSTREAM', 'rea/scripts/build-radare2.sh', 'rea/scripts/build-r2ghidra.sh') }}
+          key: radare2-r2ghidra-${{ hashFiles('rea/UPSTREAM', 'rea/scripts/build-radare2.sh', 'rea/scripts/build-r2ghidra.sh', 'rea/patches/radare2/*.patch') }}
 
       - name: Build radare2 + r2ghidra in alpine:3.21
         if: steps.cache.outputs.cache-hit != 'true'
@@ -170,10 +170,10 @@ jobs:
           echo "tag=rea-v$REA_ISH_VERSION" >> "$GITHUB_OUTPUT"
           echo "upstream=$REA_UPSTREAM_TAG" >> "$GITHUB_OUTPUT"
           echo "commit=$REA_UPSTREAM_COMMIT" >> "$GITHUB_OUTPUT"
-          echo "r2=rea-radare2-$R2_TAG-alpine3.21-aarch64.tar.zst" >> "$GITHUB_OUTPUT"
+          echo "r2=rea-radare2-$R2_PKG_VERSION-alpine3.21-aarch64.tar.zst" >> "$GITHUB_OUTPUT"
           echo "r2g=rea-r2ghidra-$R2GHIDRA_R2_VERSION-alpine3.21-aarch64.tar.zst" >> "$GITHUB_OUTPUT"
           echo "r2ghidra=$R2GHIDRA_TAG" >> "$GITHUB_OUTPUT"
-          echo "radare2=$R2_TAG" >> "$GITHUB_OUTPUT"
+          echo "radare2=$R2_PKG_VERSION" >> "$GITHUB_OUTPUT"
 
       # REA's source build (TypeScript compile, skill metadata) requires the
       # Node release pinned in upstream .nvmrc; the npm pack output is pure JS.

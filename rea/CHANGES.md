@@ -2,6 +2,15 @@
 
 发布时工作流把当前版本的一节放进 Release 说明。
 
+## 7.0.0-ish.4
+
+变化（相对 rea-v7.0.0-ish.3）：
+
+- **安全修复 CVE-2026-145173**（radareorg/radare2#27494，影响 radare2 6.1.6–6.2.6）：打开特制的 radare2 二进制项目（以 `RPRJ` 开头的文件，改名成 `.bin` 也一样，自动识别，无需 `-p`/`-A`）时，项目 MAPS 里的 `r2pipe://<命令>` 等 io URI 会被直接打开，`r2pipe://` 会经 `system(3)` 执行任意命令。把上游修复提交 [`e7cd9b8`](https://github.com/radareorg/radare2/commit/e7cd9b81761576e359f9528e1797b7c9f716b19e)（`libr/core/p/newprj/maps.inc.c`：项目映射只允许本地文件和 `malloc://`、`hex://`、`null://`、`sparse://`、`ihex://`、`xalz://`、`zip://`，其余跳过并警告 `Skipping project map with disallowed URI handler`）作为 `rea/patches/radare2/0001-…patch` 打到 radare2 6.2.6 上（原样干净应用；上游同提交里的 `test/db` 用例依赖 radare2-testbins，未带）。
+- radare2 附件改名为 **`rea-radare2-6.2.6-p1-alpine3.21-aarch64.tar.zst`**（`p1` = 打了上面的补丁；`r2 -v` 仍显示 6.2.6，ABI 不变），`BUILD-INFO.json` 里 `version`/`patches` 记录补丁。`install.sh` 下载新附件并替换已装的 `/opt/radare2`。
+- r2ghidra 不受影响（不涉及项目加载），仍是 `rea-r2ghidra-6.2.6-…`，针对打过补丁的 radare2 重新编译。
+- CI：radare2 测试和 ish 模拟器测试新增回归检查：上游 PoC（命令换成 `touch /tmp/r2-pwn1`）打开后不得创建该文件，且必须出现上述警告。
+
 ## 7.0.0-ish.3
 
 变化（相对 rea-v7.0.0-ish.2）：
