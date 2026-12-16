@@ -99,6 +99,8 @@ python3 -c "import sys; open(sys.argv[1], 'wb').write(bytes.fromhex('5250524a060
 rm -f /tmp/r2-pwn1
 r2 -N -q /tmp/rt/poc.rprj < /dev/null > /tmp/poc.out 2> /tmp/poc.err
 sleep 1; cat /tmp/poc.err
+# r2 resets the terminal mouse mode on exit without a newline: start a fresh line
+echo
 if [ -e /tmp/r2-pwn1 ]; then echo "FAIL: CVE-2026-145173 r2pipe map ran its command"
 elif grep -q 'disallowed URI handler' /tmp/poc.err; then echo "OK rprj r2pipe blocked"
 else echo "FAIL: CVE-2026-145173 no disallowed URI warning"; fi
