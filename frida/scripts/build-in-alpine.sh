@@ -163,19 +163,20 @@ if [ "$NEW_BUILD" = 1 ]; then
         "frida-objc-bridge@$OBJC_BRIDGE_VERSION" \
         "frida-swift-bridge@$SWIFT_BRIDGE_VERSION" \
         "frida-java-bridge@$JAVA_BRIDGE_VERSION"
-    cat > entry.js <<'JS'
-import ObjC from "frida-objc-bridge";
-import Swift from "frida-swift-bridge";
-import Java from "frida-java-bridge";
-globalThis.ObjC = ObjC;
-globalThis.Swift = Swift;
-globalThis.Java = Java;
-JS
-    # 不压缩：桥用 eval 生成调用桩，依赖局部变量名
-    /tmp/venv/bin/frida-compile -B iife -S entry.js -o "$OUT/bridges/frida-bridges.js"
+    # 三个桥分开编（各自 iife，挂各自的全局）。frida-swift-bridge 3.0.2 在 iOS 15.1.1 arm64e 上
+    # 初始化就 access violation，和其他桥编在一起会让整段脚本中止，所以 frida-bridges.js 只含 ObjC + Java。
+    printf 'import ObjC from "frida-objc-bridge";\nglobalThis.ObjC = ObjC;\n' > objc-entry.js
+    printf 'import Java from "frida-java-bridge";\nglobalThis.Java = Java;\n' > java-entry.js
+    printf 'import Swift from "frida-swift-bridge";\nglobalThis.Swift = Swift;\n' > swift-entry.js
+    # 不压缩：ObjC 桥用 eval 生成调用桩，依赖局部变量名
+    for b in objc java swift; do
+        /tmp/venv/bin/frida-compile -B iife -S "$b-entry.js" -o "$OUT/bridges/$b.js"
+    done
+    { cat "$OUT/bridges/objc.js"; printf '\n;\n'; cat "$OUT/bridges/java.js"; } > "$OUT/bridges/frida-bridges.js"
     grep -q 'objc_msgSend' "$OUT/bridges/frida-bridges.js"
+    if grep -q 'globalThis.Swift' "$OUT/bridges/frida-bridges.js"; then echo 'Swift leaked into frida-bridges.js'; exit 1; fi
     cat > "$OUT/bridges/versions.json" <<JSON
-{"frida-objc-bridge": "$OBJC_BRIDGE_VERSION", "frida-swift-bridge": "$SWIFT_BRIDGE_VERSION", "frida-java-bridge": "$JAVA_BRIDGE_VERSION", "format": "iife", "globals": ["ObjC", "Swift", "Java"]}
+{"frida-objc-bridge": "$OBJC_BRIDGE_VERSION", "frida-swift-bridge": "$SWIFT_BRIDGE_VERSION", "frida-java-bridge": "$JAVA_BRIDGE_VERSION", "format": "iife", "files": {"frida-bridges.js": ["ObjC", "Java"], "objc.js": ["ObjC"], "java.js": ["Java"], "swift.js": ["Swift"]}, "note": "swift.js crashes at init on iOS 15.1.1 arm64e (frida-swift-bridge 3.0.2); load it only on purpose"}
 JSON
     ls -la "$OUT/bridges"
     cd /src

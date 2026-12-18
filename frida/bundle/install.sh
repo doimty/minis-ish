@@ -82,7 +82,7 @@ step='离线安装到系统 Python'
 step='安装预编译桥'
 if [ -f "$bundle_dir/bridges/frida-bridges.js" ]; then
     mkdir -p /usr/share/frida/bridges
-    cp "$bundle_dir/bridges/frida-bridges.js" "$bundle_dir/bridges/versions.json" /usr/share/frida/bridges/
+    cp "$bundle_dir"/bridges/*.js "$bundle_dir/bridges/versions.json" /usr/share/frida/bridges/
     chmod 644 /usr/share/frida/bridges/*
     printf '桥：/usr/share/frida/bridges/frida-bridges.js\n'
 fi

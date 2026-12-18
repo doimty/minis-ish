@@ -7,7 +7,8 @@
 变化（相对 rea-v7.0.0-ish.3）：
 
 - Frida 客户端升级到 **17.32.1**（frida-tools 14.13.2，Release `frida-v17.32.1`，包内带预编译的 ObjC / Swift / Java 桥 `/usr/share/frida/bridges/frida-bridges.js` 和 Compiler 后端）：`install.sh --with-frida` 下载 17.32.1 的 musl 包，已装 17.32.1 时跳过；需配合手机上的 frida-server 17.32.1（doimty.github.io APT 源，Frida 官方 RootHide 包）。frida-shim 用到的 Python API 在 16/17 间没有变化；REA 上游本来就是对着 npm frida 17 写的。
-- frida-shim：Frida 17 不再给 API 加载的脚本内置 ObjC / Swift / Java 桥；脚本用到这些全局又没自己 import 时，shim 自动把 `/usr/share/frida/bridges/frida-bridges.js` 拼在前面（`REA_FRIDA_BRIDGES` 可改路径，置空关闭）。代价是报错行号后移。
+- frida-shim：Frida 17 不再给 API 加载的脚本内置 ObjC / Swift / Java 桥；脚本用到这些全局又没自己 import 时，shim 按用到的全局自动把 `/usr/share/frida/bridges/` 下的 `objc.js` / `java.js` 拼在前面（`REA_FRIDA_BRIDGES` 可改目录，置空关闭）。Swift 桥（frida-swift-bridge 3.0.2）在 iOS 15.1.1 arm64e 上初始化即 access violation，默认不拼，`REA_FRIDA_SWIFT=1` 才拼。代价是报错行号后移。
+- FRIDA-USAGE.md 写明 attach 的坑：显示名 ≠ 进程名（「设置」是 `Preferences`），后台 App attach 超时要先切前台或 spawn。
 - 新增给 agent 看的 Frida 用法 `FRIDA-USAGE.md`（两端版本确认、MCP 工具、Frida 17 API 写法、ObjC 桥、常见报错），`install.sh` 装到 `/usr/share/doc/rea-ish/FRIDA-USAGE.md`。
 
 ## 7.0.0-ish.3

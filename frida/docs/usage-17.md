@@ -53,18 +53,27 @@ exports = getattr(script, "exports_sync", None) or script.exports
 
 ### 13.1 命令行（REPL / frida-trace）
 
-frida-tools @TOOLS_VERSION@ 的 REPL 和 frida-trace 自带 ObjC / Swift / Java 桥，直接用：
+frida-tools @TOOLS_VERSION@ 的 REPL 和 frida-trace 自带 ObjC / Swift / Java 桥（懒加载），直接用。**iOS 15.1.1 上别碰 `Swift`**：frida-swift-bridge 3.0.2 一初始化就 access violation（连 `typeof Swift` 都会触发），ObjC 和 Java 不受影响。
 
 ```sh
 frida-ps -H 127.0.0.1:27042 -a
-frida -H 127.0.0.1:27042 -n 设置                       # REPL 里可直接 ObjC.classes…
-frida -H 127.0.0.1:27042 -n 设置 -l probe.js           # 在 REPL 里加载脚本
-frida-trace -H 127.0.0.1:27042 -n 设置 -m '-[NSURL URLWithString:]'
+frida -H 127.0.0.1:27042 -n SpringBoard                 # REPL 里可直接 ObjC.classes…
+frida -H 127.0.0.1:27042 -f com.apple.Preferences       # spawn「设置」再进 REPL
+frida -H 127.0.0.1:27042 -n SpringBoard -l probe.js     # 在 REPL 里加载脚本
+frida-trace -H 127.0.0.1:27042 -n SpringBoard -m '-[NSURL URLWithString:]'
 ```
 
 ### 13.2 Python API + 预编译桥
 
-用 `session.create_script()` 加载自己的脚本时，Frida 17 不再内置桥。本包带了一份预编译好的桥（iife，挂全局 `ObjC`、`Swift`、`Java`），装在 `/usr/share/frida/bridges/frida-bridges.js`，版本见同目录 `versions.json`。把它拼在脚本前面：
+用 `session.create_script()` 加载自己的脚本时，Frida 17 不再内置桥。本包带了预编译好的桥（iife，未压缩），装在 `/usr/share/frida/bridges/`，版本见同目录 `versions.json`：
+
+| 文件 | 挂的全局 |
+| --- | --- |
+| `frida-bridges.js` | `ObjC` + `Java`（默认用这个） |
+| `objc.js` / `java.js` | 单独的 `ObjC` / `Java` |
+| `swift.js` | `Swift`——iOS 15.1.1 arm64e 上初始化即崩，别加载 |
+
+把需要的拼在脚本前面：
 
 ```python
 import frida
@@ -80,7 +89,7 @@ rpc.exports = {
 """
 
 device = frida.get_device_manager().add_remote_device("127.0.0.1:27042")
-session = device.attach("设置")
+session = device.attach("SpringBoard")   # 「设置」的进程名是 Preferences，见 13.4
 script = session.create_script(BRIDGES + "\n" + probe)
 script.on("message", lambda m, d: print(m))
 script.load()
@@ -102,11 +111,17 @@ import ObjC from "frida-objc-bridge";
 send(ObjC.classes.UIApplication.sharedApplication().$className);
 JS
 frida-compile agent.js -o _agent.js
-frida -H 127.0.0.1:27042 -n 设置 -l _agent.js
+frida -H 127.0.0.1:27042 -n SpringBoard -l _agent.js
 ```
 
 不要用 npm 上的 `frida-compile` 包（需要 Node 原生 binding，musl 上装不出来），用本包 frida-tools 自带的这个。
 
-### 13.4 换版本后的回归
+### 13.4 attach 的坑
+
+- `frida-ps -a` 显示的是 App 显示名（「设置」），进程名不一样（`Preferences`）。`attach()` 要用进程名或 PID，用显示名会报 `unable to find process with name`。
+- 挂在后台的 App 按 PID attach 常超时。先把它切到前台再 attach，或者直接 spawn：`pid = device.spawn(["com.apple.Preferences"]); s = device.attach(pid); …; device.resume(pid)`。
+- attach 失败重试一次就停，反复 attach/cancel 会把目标卡住，重启目标 App 可恢复。
+
+### 13.5 换版本后的回归
 
 先跑一次小探针，确认三条都过：`script.exports` 能调、`Process.getModuleByName(...)` 能用、`ObjC.available === true`，再开始新任务。

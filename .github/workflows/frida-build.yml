@@ -82,7 +82,7 @@ jobs:
             echo "- 安装方法：按 \`frida-${FRIDA_VERSION}-minis-global-deploy.md\` 第 5 节执行"
             if [ -f frida/docs/usage-17.md ] && [ "${FRIDA_VERSION%%.*}" -ge 17 ]; then
               echo "- 从 16.1.4 切换：先在手机上 \`apt install re.frida.server=${FRIDA_VERSION}\`（doimty.github.io 源，官方 RootHide 包），再装本包；两端版本必须一致。回退：两端一起装回 16.1.4（Release \`frida-v16.1.4\`）。"
-              echo "- ObjC / Swift / Java 桥：REPL 和 frida-trace 自带；Python API 加载自己的脚本时，把 \`/usr/share/frida/bridges/frida-bridges.js\`（本包预编译，iife）拼在脚本前面即可用全局 \`ObjC\`。"
+              echo "- ObjC / Swift / Java 桥：REPL 和 frida-trace 自带；Python API 加载自己的脚本时，把 \`/usr/share/frida/bridges/frida-bridges.js\`（本包预编译，iife，含 ObjC + Java）拼在脚本前面即可用全局 \`ObjC\`。Swift 桥（frida-swift-bridge 3.0.2）在 iOS 15.1.1 arm64e 上初始化即崩，单独放在 \`swift.js\`，REPL 里也别碰 \`Swift\`。"
               echo "- \`frida-compile\` 可在 iSH 里直接用（本包带 Compiler 后端）。"
               echo "- 完整切换说明、API 改动表和调用示例见部署说明第 12–13 节（包内 \`USAGE.md\`，装后在 \`/usr/share/doc/frida/USAGE.md\`）。"
             fi

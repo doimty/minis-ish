@@ -74,7 +74,8 @@ sh install.sh --bundle rea-ish-7.0.0-ish.4-alpine3.21-aarch64.tar.zst
 | 变量 | 默认 | 说明 |
 | --- | --- | --- |
 | `REA_FRIDA_REMOTE` | 未设置 | frida-server `host:port`；设置后 REA 的 `local` 设备指向它 |
-| `REA_FRIDA_BRIDGES` | `/usr/share/frida/bridges/frida-bridges.js` | 自动拼在用到 `ObjC`/`Swift`/`Java` 的脚本前面的桥文件；设为空字符串关闭 |
+| `REA_FRIDA_BRIDGES` | `/usr/share/frida/bridges` | 桥目录：脚本用到 `ObjC`/`Java` 时自动拼上 `objc.js`/`java.js`；设为空字符串关闭 |
+| `REA_FRIDA_SWIFT` | 未设置 | 设为 `1` 才拼 `swift.js`（iOS 15.1.1 上 frida-swift-bridge 3.0.2 初始化即崩） |
 | `REA_ISH_HEAP_MB` | `768` | Node `--max-old-space-size` |
 | `REA_ISH_R2_TIMEOUT_MS` | `1800000` | radare2 引擎单次调用上限 |
 | `R2IDA_DECOMPILER` | 装了 r2ghidra 为 `pdg`，否则 `pdc` | 伪代码命令（`pdg` / `pdc`，装了 r2dec 可用 `pdd`）。`pdg` 报错、无输出或让 radare2 崩溃时，该函数自动改用 `pdc`，结果开头注明原因 |
@@ -87,7 +88,8 @@ Frida 17 的脚本写法、ObjC 桥怎么用、怎么确认两端版本，写在
 
 - 两端都是 17.32.1（iSH `frida --version`，手机 `frida-server --version`），MCP 环境变量 `REA_FRIDA_REMOTE=127.0.0.1:27042`。
 - 脚本按 Frida 17 API 写（`Process.getModuleByName(m).getExportByName(n)`、`Module.getGlobalExportByName(n)`、`p.readU32()` 等）。
-- 脚本里直接用 `ObjC` / `Swift` / `Java`：shim 会自动把 `/usr/share/frida/bridges/frida-bridges.js` 拼在前面（`REA_FRIDA_BRIDGES=` 置空可关掉，或指向别的文件）。
+- 脚本里直接用 `ObjC` / `Java`：shim 按用到的全局，自动把 `/usr/share/frida/bridges/` 下的 `objc.js` / `java.js` 拼在前面（`REA_FRIDA_BRIDGES=` 置空关闭，或指向别的目录）。Swift 桥在 iOS 15.1.1 上初始化即崩，默认不拼（`REA_FRIDA_SWIFT=1` 才拼）。
+- attach 用进程名（「设置」是 `Preferences`）或 PID；后台 App 先切前台或 spawn。
 
 ## 工具可用性
 

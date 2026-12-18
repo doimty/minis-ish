@@ -38,30 +38,42 @@ except Exception as exc:  # noqa: BLE001
 
 
 # Frida 17 no longer bundles the ObjC / Swift / Java bridges into scripts
-# created through the API. The frida-v17.32.1 bundle installs a prebuilt
-# iife build of all three (globals ObjC, Swift, Java); prepend it to scripts
-# that use one of those globals without importing a bridge themselves.
-# REA_FRIDA_BRIDGES=<path> overrides the file, REA_FRIDA_BRIDGES= (empty) disables.
-_BRIDGES_DEFAULT = "/usr/share/frida/bridges/frida-bridges.js"
+# created through the API. The frida-v17.32.1 bundle installs prebuilt iife
+# builds in /usr/share/frida/bridges (objc.js -> ObjC, java.js -> Java,
+# swift.js -> Swift). Prepend the ones a script uses when it does not import a
+# bridge itself. Swift is opt-in (REA_FRIDA_SWIFT=1): frida-swift-bridge 3.0.2
+# hits an access violation at init on iOS 15.1.1 arm64e.
+# REA_FRIDA_BRIDGES=<dir> overrides the directory, REA_FRIDA_BRIDGES= (empty) disables.
+_BRIDGES_DEFAULT = "/usr/share/frida/bridges"
 _bridges_cache = {}
-_USES_BRIDGE = re.compile(r"\b(ObjC|Swift|Java)\s*[.\[(]")
 _IMPORTS_BRIDGE = re.compile(r"frida-(objc|swift|java)-bridge")
+_BRIDGE_FILES = (("ObjC", "objc.js"), ("Java", "java.js"), ("Swift", "swift.js"))
 
 
-def with_bridges(source):
-    path = os.environ.get("REA_FRIDA_BRIDGES", _BRIDGES_DEFAULT)
-    if not path or source.startswith("\U0001F4E6"):  # empty = off; skip compiled ESM bundles
-        return source
-    if not _USES_BRIDGE.search(source) or _IMPORTS_BRIDGE.search(source):
-        return source
+def _read_bridge(path):
     if path not in _bridges_cache:
         try:
             with open(path, encoding="utf-8") as f:
                 _bridges_cache[path] = f.read()
         except OSError:
             _bridges_cache[path] = None
-    bridges = _bridges_cache[path]
-    return source if bridges is None else bridges + "\n;\n" + source
+    return _bridges_cache[path]
+
+
+def with_bridges(source):
+    base = os.environ.get("REA_FRIDA_BRIDGES", _BRIDGES_DEFAULT)
+    if not base or source.startswith("\U0001F4E6") or _IMPORTS_BRIDGE.search(source):
+        return source
+    parts = []
+    for name, fn in _BRIDGE_FILES:
+        if not re.search(r"\b%s\s*[.\[(]" % name, source):
+            continue
+        if name == "Swift" and os.environ.get("REA_FRIDA_SWIFT") != "1":
+            continue
+        code = _read_bridge(os.path.join(base, fn))
+        if code is not None:
+            parts.append(code)
+    return source if not parts else "\n;\n".join(parts) + "\n;\n" + source
 
 
 def _bool(value):
