@@ -64,7 +64,8 @@ if [ "$NEW_BUILD" = 1 ]; then
     rm -rf build dist *.egg-info
     ./configure 2>&1 | tee "$OUT/logs/configure.log"
     make 2>&1 | tee "$OUT/logs/make.log"
-    EXT=$(ls build/frida/_frida.* | grep -v '\.pyi$')
+    EXT=$(find build/frida -maxdepth 1 -type f -name '_frida.*' ! -name '*.pyi')
+    [ "$(echo "$EXT" | wc -l)" = 1 ]
     ls -la "$EXT"
     file "$EXT"
     readelf -d "$EXT" | grep -E 'NEEDED|SONAME' || true
