@@ -68,7 +68,7 @@ def main():
         print(run([PY, "-I", "-B", "-m", "pip", "--isolated", "check"], env))
 
         out = run([PY, "-I", "-B", "-c",
-                   "import frida, _frida; print(frida.__version__); print(frida.__file__); print(_frida.__file__)"],
+                   "import frida\ntry:\n    from frida import _frida\nexcept ImportError:\n    import _frida\nprint(frida.__version__); print(frida.__file__); print(_frida.__file__)"],
                   env).splitlines()
         if out[0] != EXPECTED_FRIDA:
             fail("frida.__version__ = %s" % out[0])
