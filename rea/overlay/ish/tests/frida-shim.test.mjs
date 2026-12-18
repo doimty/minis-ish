@@ -30,7 +30,7 @@ if (process.env.REA_FRIDA_TEST_REAL === "1") {
   const bridge = new frida._Bridge();
   await step("real frida python module imports through the bridge", async () => {
     await bridge.start();
-    assert.match(String(bridge.fridaVersion), /^16\.1\.4/);
+    assert.match(String(bridge.fridaVersion), /^17\.32\.1/);
   });
   await step("real frida enumerates the local device", async () => {
     const devices = await bridge.call("enumerate_devices");
