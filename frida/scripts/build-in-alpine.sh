@@ -58,11 +58,20 @@ if [ "$NEW_BUILD" = 1 ]; then
         git clone --depth 1 --branch "$FRIDA_VERSION" --recurse-submodules --shallow-submodules \
             https://github.com/frida/frida-python.git frida-python
     fi
+    # frida-core 17 的 Compiler 后端（esbuild + typescript-go，frida-compile / REPL 编 .ts 用）需要 Go >= 1.26；
+    # Alpine 3.21 的 go 太旧，用官方静态 Go 工具链。
+    GO_VERSION="${GO_VERSION:-1.27.5}"
+    if [ ! -x /usr/local/go/bin/go ]; then
+        curl -fsSL --retry 3 "https://go.dev/dl/go$GO_VERSION.linux-arm64.tar.gz" | tar -xz -C /usr/local
+    fi
+    export PATH="/usr/local/go/bin:$PATH" GOTOOLCHAIN=local GOFLAGS=-modcacherw
+    go version
     cd frida-python
     FRIDA_COMMIT=$(git rev-parse HEAD)
     BUILD_MACHINE=linux-arm64-musl
     rm -rf build dist *.egg-info
     ./configure 2>&1 | tee "$OUT/logs/configure.log"
+    grep -q "Building without Compiler backend" "$OUT/logs/configure.log" && { echo "Compiler backend missing"; exit 1; }
     make 2>&1 | tee "$OUT/logs/make.log"
     EXT=$(find build/frida -maxdepth 1 -type f -name '_frida.*' ! -name '*.pyi')
     [ "$(echo "$EXT" | wc -l)" = 1 ]
@@ -141,6 +150,36 @@ $VPIP install --no-index --no-cache-dir --only-binary=:all: \
 } 2>&1 | tee "$OUT/logs/venv-selftest.log"
 grep -q "^frida.__version__ $FRIDA_VERSION" "$OUT/logs/venv-selftest.log"
 grep -q "No broken requirements found." "$OUT/logs/venv-selftest.log"
+
+# ---- 17.x：预编译 ObjC / Swift / Java 桥（iife，挂到 globalThis）----
+if [ "$NEW_BUILD" = 1 ]; then
+    /tmp/venv/bin/python -c "import frida; assert hasattr(frida, 'Compiler'), 'no frida.Compiler'"
+    OBJC_BRIDGE_VERSION="${OBJC_BRIDGE_VERSION:-8.0.6}"
+    SWIFT_BRIDGE_VERSION="${SWIFT_BRIDGE_VERSION:-3.0.2}"
+    JAVA_BRIDGE_VERSION="${JAVA_BRIDGE_VERSION:-7.1.0}"
+    rm -rf /src/bridges && mkdir -p /src/bridges "$OUT/bridges" && cd /src/bridges
+    npm init -y >/dev/null
+    npm install --no-audit --no-fund --save-exact \
+        "frida-objc-bridge@$OBJC_BRIDGE_VERSION" \
+        "frida-swift-bridge@$SWIFT_BRIDGE_VERSION" \
+        "frida-java-bridge@$JAVA_BRIDGE_VERSION"
+    cat > entry.js <<'JS'
+import ObjC from "frida-objc-bridge";
+import Swift from "frida-swift-bridge";
+import Java from "frida-java-bridge";
+globalThis.ObjC = ObjC;
+globalThis.Swift = Swift;
+globalThis.Java = Java;
+JS
+    # 不压缩：桥用 eval 生成调用桩，依赖局部变量名
+    /tmp/venv/bin/frida-compile -B iife -S entry.js -o "$OUT/bridges/frida-bridges.js"
+    grep -q 'objc_msgSend' "$OUT/bridges/frida-bridges.js"
+    cat > "$OUT/bridges/versions.json" <<JSON
+{"frida-objc-bridge": "$OBJC_BRIDGE_VERSION", "frida-swift-bridge": "$SWIFT_BRIDGE_VERSION", "frida-java-bridge": "$JAVA_BRIDGE_VERSION", "format": "iife", "globals": ["ObjC", "Swift", "Java"]}
+JSON
+    ls -la "$OUT/bridges"
+    cd /src
+fi
 
 # ---- 构建信息 ----
 cat > "$OUT/build-info.env" <<EOF

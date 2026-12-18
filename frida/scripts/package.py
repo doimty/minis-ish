@@ -64,6 +64,13 @@ for fn in ("install.sh", "check_global.py", "README.md"):
 os.chmod(stage / "install.sh", 0o755)
 os.chmod(stage / "check_global.py", 0o755)
 
+# ---- 17.x 预编译桥 + 切换/调用说明 ----
+if (out / "bridges").is_dir():
+    shutil.copytree(out / "bridges", stage / "bridges")
+usage_src = fdir / "docs" / "usage-17.md"
+if usage_src.exists() and int(FV.split(".")[0]) >= 17:
+    (stage / "USAGE.md").write_text(usage_src.read_text().replace("@FRIDA_VERSION@", FV).replace("@TOOLS_VERSION@", TV))
+
 # ---- static validation ----
 needed_txt = (out / "frida-ext-needed.txt").read_text() if (out / "frida-ext-needed.txt").exists() else ""
 needed = re.findall(r"Shared library: \[([^\]]+)\]", needed_txt)
@@ -162,6 +169,8 @@ for k, v in rep.items():
     doc = doc.replace(k, v)
 left = re.findall(r"@[A-Z_0-9]+@", doc)
 assert not left, left
+if (stage / "USAGE.md").exists():
+    doc = doc.rstrip("\n") + "\n\n" + (stage / "USAGE.md").read_text()
 (dist / f"frida-{FV}-minis-global-deploy.md").write_text(doc)
 
 summary = {"zip": zip_path.name, "zip_size": zsize, "zip_sha256": zsha, "file_count": len(all_files),

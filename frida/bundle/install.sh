@@ -79,6 +79,15 @@ step='离线安装到系统 Python'
     --find-links "$bundle_dir/wheels" \
     -r "$bundle_dir/requirements.lock"
 
+step='安装预编译桥'
+if [ -f "$bundle_dir/bridges/frida-bridges.js" ]; then
+    mkdir -p /usr/share/frida/bridges
+    cp "$bundle_dir/bridges/frida-bridges.js" "$bundle_dir/bridges/versions.json" /usr/share/frida/bridges/
+    chmod 644 /usr/share/frida/bridges/*
+    printf '桥：/usr/share/frida/bridges/frida-bridges.js\n'
+fi
+[ -f "$bundle_dir/USAGE.md" ] && { mkdir -p /usr/share/doc/frida; cp "$bundle_dir/USAGE.md" /usr/share/doc/frida/USAGE.md; }
+
 step='安装后自检'
 "$PY" -I -B "$bundle_dir/check_global.py"
 
