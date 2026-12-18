@@ -4,7 +4,7 @@
 
 ## 未发布
 
-- Frida 客户端升级到 **17.32.1**（frida-tools 14.13.2，Release `frida-v17.32.1`）：`install.sh --with-frida` 下载 17.32.1 的 musl 包，已装 17.x 时跳过；需配合手机上的 frida-server 17.32.1（doimty.github.io APT 源，Frida 官方 RootHide 包）。frida-shim 用到的 Python API 在 16/17 间没有变化；REA 上游本来就是对着 npm frida 17 写的。
+- Frida 客户端升级到 **17.32.1**（frida-tools 14.13.2，Release `frida-v17.32.1`）：`install.sh --with-frida` 下载 17.32.1 的 musl 包，已装 17.32.1 时跳过；需配合手机上的 frida-server 17.32.1（doimty.github.io APT 源，Frida 官方 RootHide 包）。frida-shim 用到的 Python API 在 16/17 间没有变化；REA 上游本来就是对着 npm frida 17 写的。
 
 ## 7.0.0-ish.3
 

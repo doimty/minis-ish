@@ -104,7 +104,7 @@ mkdir -p /usr/local/bin
 ln -sf /opt/rea-ish/bin/rea-ish /usr/local/bin/rea-ish
 
 if [ -n "$with_frida" ]; then
-  if python3 -P -c 'import frida, sys; sys.exit(0 if frida.__version__.startswith("17.") else 1)' 2>/dev/null; then
+  if python3 -P -c 'import frida, sys; sys.exit(0 if frida.__version__.startswith("17.32.1") else 1)' 2>/dev/null; then
     say "frida 17.32.1 Python bindings already installed"
   else
     say "fetch Frida 17.32.1 client from release $FRIDA_TAG"
