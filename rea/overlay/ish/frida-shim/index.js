@@ -3,9 +3,9 @@
 //
 // `frida` module shim for rea-ish. REA's Frida tools import the npm `frida`
 // package (Frida 17, glibc prebuilds). On Minis' ish (Alpine musl aarch64)
-// there is no Node binding, and the phone runs frida-server 16.1.4, so this
+// there is no Node binding, and the phone runs frida-server 17.32.1, so this
 // shim implements the subset of the frida-node API REA uses on top of the
-// frida 16.1.4 *Python* bindings through a JSON-lines child process.
+// frida 17.32.1 *Python* bindings through a JSON-lines child process.
 //
 // Environment:
 //   REA_FRIDA_PYTHON        python executable (default: python3)

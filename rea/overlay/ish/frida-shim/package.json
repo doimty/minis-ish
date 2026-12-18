@@ -1,7 +1,7 @@
 {
   "name": "frida",
-  "version": "16.1.4-rea-ish.1",
-  "description": "rea-ish shim: frida-node API subset used by REA, backed by the frida 16.1.4 Python bindings",
+  "version": "17.32.1-rea-ish.1",
+  "description": "rea-ish shim: frida-node API subset used by REA, backed by the frida 17.32.1 Python bindings",
   "license": "MIT",
   "main": "index.js",
   "type": "commonjs",

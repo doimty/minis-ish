@@ -69,7 +69,7 @@ if [ -n "$R2GHIDRA_PLUGIN" ] && [ -z "${SLEIGHHOME:-}" ] && [ -d "$(dirname "$R2
   export SLEIGHHOME
 fi
 
-# --- Frida: shim -> frida 16.1.4 Python bindings -> frida-server on the phone
+# --- Frida: shim -> frida 17.32.1 Python bindings -> frida-server on the phone
 : "${REA_FRIDA_PYTHON:=$REA_ISH_PYTHON}"
 export REA_FRIDA_PYTHON
 [ -n "${REA_FRIDA_REMOTE:-}" ] && export REA_FRIDA_REMOTE

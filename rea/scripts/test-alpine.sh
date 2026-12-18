@@ -94,7 +94,7 @@ say "== CLI one-shot through radare2"
 rea-ish decompile "$T/hello" check --json | jq -r '.normalized_result // .result | tostring' | head -c 600 | tee -a "$LOG"; echo | tee -a "$LOG"
 rea-ish function "$T/hello" main --json | jq -c '{provider, upstream: .raw_result.upstream, callees: .normalized_result.callees}' | head -c 800 | tee -a "$LOG"; echo | tee -a "$LOG"
 
-say "== frida shim (offline, fake frida 16.1.4 API)"
+say "== frida shim (offline, fake frida 17.32.1 API)"
 check "frida shim (fake)" node "$PKG/ish/tests/frida-shim.test.mjs" "$PKG/node_modules/frida"
 if python3 -P -c 'import importlib.util,sys; s=importlib.util.find_spec("frida"); sys.exit(0 if s and s.origin else 1)' 2>/dev/null; then
   check "frida shim (real)" env REA_FRIDA_TEST_REAL=1 node "$PKG/ish/tests/frida-shim.test.mjs" "$PKG/node_modules/frida"

@@ -4,7 +4,7 @@
 #
 #   sh install.sh                      download the release bundle and install
 #   sh install.sh --bundle FILE        install an already downloaded bundle (offline)
-#   sh install.sh --with-frida         also install Frida 16.1.4 (release frida-v16.1.4)
+#   sh install.sh --with-frida         also install Frida 17.32.1 (release frida-v17.32.1)
 #   sh install.sh --no-apk             skip `apk add` (packages already present)
 #   sh install.sh --radare2 FILE       use an already downloaded radare2 tarball
 #   sh install.sh --r2ghidra FILE      use an already downloaded r2ghidra tarball
@@ -25,7 +25,7 @@ REPO=doimty/minis-ish
 TAG=rea-v$REA_ISH_VERSION
 NAME=rea-ish-$REA_ISH_VERSION-alpine3.21-aarch64.tar.zst
 BASE=https://github.com/$REPO/releases/download/$TAG
-FRIDA_TAG=frida-v16.1.4
+FRIDA_TAG=frida-v17.32.1
 R2_VERSION=6.2.6
 R2_PREFIX=/opt/radare2
 R2_NAME=rea-radare2-$R2_VERSION-alpine3.21-aarch64.tar.zst
@@ -104,11 +104,11 @@ mkdir -p /usr/local/bin
 ln -sf /opt/rea-ish/bin/rea-ish /usr/local/bin/rea-ish
 
 if [ -n "$with_frida" ]; then
-  if python3 -P -c 'import frida, sys; sys.exit(0 if frida.__version__.startswith("16.1.4") else 1)' 2>/dev/null; then
-    say "frida 16.1.4 Python bindings already installed"
+  if python3 -P -c 'import frida, sys; sys.exit(0 if frida.__version__.startswith("17.") else 1)' 2>/dev/null; then
+    say "frida 17.32.1 Python bindings already installed"
   else
-    say "fetch Frida 16.1.4 client from release $FRIDA_TAG"
-    fz=frida-16.1.4-ish-musl-aarch64-global.zip
+    say "fetch Frida 17.32.1 client from release $FRIDA_TAG"
+    fz=frida-17.32.1-ish-musl-aarch64-global.zip
     command -v unzip >/dev/null 2>&1 || apk add --no-cache unzip >/dev/null
     curl -fL --retry 3 -o "$tmp/$fz" "https://github.com/$REPO/releases/download/$FRIDA_TAG/$fz"
     curl -fsSL --retry 3 -o "$tmp/$fz.sha256" "https://github.com/$REPO/releases/download/$FRIDA_TAG/$fz.sha256"
@@ -222,14 +222,14 @@ if rea-ish doctor --json > "$tmp/doctor.json" 2>/dev/null || true; then
   jq -r '"  healthy=\(.healthy)  scope: " + ([.scope_checks[]? // empty | "\(.name)=\(if .ok then "ok" else "FAIL" end)"] | join(" "))' "$tmp/doctor.json" || true
 fi
 if ! python3 -P -c 'import importlib.util,sys; s=importlib.util.find_spec("frida"); sys.exit(0 if s and s.origin else 1)' 2>/dev/null; then
-  say "Frida tools are hidden until the frida 16.1.4 Python client is installed (sh install.sh --with-frida)."
+  say "Frida tools are hidden until the frida 17.32.1 Python client is installed (sh install.sh --with-frida)."
 fi
 cat <<EOF
 
 Minis MCP server (stdio):
   command: /usr/local/bin/rea-ish
   args:    ["mcp"]
-  env:     {"REA_FRIDA_REMOTE": "127.0.0.1:27042"}   # frida-server 16.1.4 on the phone
+  env:     {"REA_FRIDA_REMOTE": "127.0.0.1:27042"}   # frida-server 17.32.1 on the phone
 
 Minis MCP server (local HTTP):
   rea-ish mcp --http --port 8765      ->  http://127.0.0.1:8765/mcp

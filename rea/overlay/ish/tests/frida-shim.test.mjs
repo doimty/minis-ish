@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: MIT
 // Offline test of the rea-ish `frida` shim. Uses tests/fake_frida (a stand-in
-// for the frida 16.1.4 Python API) unless REA_FRIDA_TEST_REAL=1, in which case
+// for the frida 17.32.1 Python API) unless REA_FRIDA_TEST_REAL=1, in which case
 // the installed `frida` Python module is only imported (no device needed).
 //
 // usage: node frida-shim.test.mjs <path-to-frida-shim-dir>

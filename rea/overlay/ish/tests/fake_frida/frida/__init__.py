@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: MIT
-"""Offline stand-in for the frida 16.1.4 Python API used by rea-ish's frida
+"""Offline stand-in for the frida 17.32.1 Python API used by rea-ish's frida
 shim tests (no device, no frida-core). Behaviour mirrors the real bindings'
 call shapes: DeviceManager.get_device/add_remote_device, Device.spawn/attach,
 Session.create_script/detach and Script.on("message")."""
 import threading
 
-__version__ = "16.1.4-fake"
+__version__ = "17.32.1-fake"
 
 
 class InvalidArgumentError(Exception):

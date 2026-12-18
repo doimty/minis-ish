@@ -46,7 +46,7 @@ const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
 delete pkg.bundleDependencies;
 delete pkg.bundledDependencies;
 // REA's Frida tools use the rea-ish shim (ish/frida-shim) backed by the
-// frida 16.1.4 Python bindings instead of the npm frida 17 prebuilds.
+// frida 17.32.1 Python bindings instead of the npm frida 17 prebuilds.
 if (pkg.optionalDependencies) delete pkg.optionalDependencies.frida;
 if (pkg.optionalDependencies && Object.keys(pkg.optionalDependencies).length === 0)
   delete pkg.optionalDependencies;

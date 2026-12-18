@@ -18,7 +18,7 @@ Modifications (2026, doimty):
     hides individual tools from tools/list.
   - overlay/ish/r2-ida-mcp: radare2 engine served through REA's IDA
     "database supervisor" provider profile.
-  - overlay/ish/frida-shim: `frida` module shim backed by the frida 16.1.4
+  - overlay/ish/frida-shim: `frida` module shim backed by the frida 17.32.1
     Python bindings.
   - overlay/ish/bin/rea-ish, hidden-tools.txt, tests/: launcher, tool
     filtering and tests for the ish profile; pseudocode through r2ghidra
@@ -45,4 +45,4 @@ built from source:
 
 Third-party programs used at run time but not distributed by this directory:
   Frida (wxWindows Library Licence 3.1), Node.js (MIT),
-  Python (PSF), installed from Alpine packages or the frida-v16.1.4 release.
+  Python (PSF), installed from Alpine packages or the frida-v17.32.1 release.

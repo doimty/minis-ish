@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 doimty
 """JSON-lines bridge from rea-ish's `frida` Node shim to the frida Python
-bindings (frida 16.1.4 from doimty/minis-ish release frida-v16.1.4).
+bindings (frida 17.32.1 from doimty/minis-ish release frida-v17.32.1).
 
 stdin : {"id": n, "op": "...", "args": {...}}
 stdout: {"id": n, "result": ...} | {"id": n, "error": {"type", "message"}}
