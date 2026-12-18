@@ -69,9 +69,11 @@ if [ "$NEW_BUILD" = 1 ]; then
     ls -la "$EXT"
     file "$EXT"
     readelf -d "$EXT" | grep -E 'NEEDED|SONAME' || true
+    strip --strip-unneeded "$EXT"
+    ls -la "$EXT"
     FRIDA_VERSION="$FRIDA_VERSION" FRIDA_EXTENSION="$PWD/$EXT" \
         $PY -m pip wheel --no-build-isolation --no-deps --no-cache-dir -w "$WHEELS" .
-    DEPS_VERSION=$(sed -n 's/^version *= *"\(.*\)"/\1/p' releng/deps.toml 2>/dev/null | head -1)
+    DEPS_VERSION=$(sed -n '/^version *= */{s/^version *= *"\(.*\)"/\1/p;q;}' releng/deps.toml 2>/dev/null || true)
     cd /src
 else
     # ---- 旧构建系统（<= 16.1）----
