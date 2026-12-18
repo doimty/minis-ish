@@ -5,11 +5,11 @@ on:
     inputs:
       frida_version:
         description: Frida 版本（frida/frida tag）
-        default: "16.1.4"
+        default: "17.32.1"
         required: true
       tools_version:
         description: frida-tools 版本
-        default: "12.2.1"
+        default: "14.13.2"
         required: true
       release:
         description: 成功后发布 Release（tag frida-v<frida_version>）

@@ -18,7 +18,8 @@ uname -a
 apk add --no-cache \
     build-base linux-headers git bash perl curl coreutils findutils file \
     python3 python3-dev py3-pip py3-setuptools py3-wheel \
-    nodejs npm pkgconf binutils xz bzip2 tar unzip zip
+    nodejs npm pkgconf binutils xz bzip2 tar unzip zip \
+    samurai bison flex
 
 python3 --version
 gcc --version | head -1
@@ -28,21 +29,19 @@ npm --version
 git config --global advice.detachedHead false
 git config --global --add safe.directory '*'
 
-mkdir -p /src && cd /src
-if [ ! -d frida ]; then
-    git clone --depth 1 --branch "$FRIDA_VERSION" https://github.com/frida/frida.git frida
+PY=/usr/bin/python3
+PYVER=$($PY -c 'import sys; print("%d.%d" % sys.version_info[:2])')
+
+# Frida >= 16.2 换成了 configure + meson 构建，旧 Makefile 目标不存在了。
+FRIDA_MAJOR=$(echo "$FRIDA_VERSION" | cut -d. -f1)
+FRIDA_MINOR=$(echo "$FRIDA_VERSION" | cut -d. -f2)
+if [ "$FRIDA_MAJOR" -gt 16 ] || { [ "$FRIDA_MAJOR" -eq 16 ] && [ "$FRIDA_MINOR" -ge 2 ]; }; then
+    NEW_BUILD=1
+else
+    NEW_BUILD=0
 fi
-cd frida
-git submodule update --init --depth 1 frida-gum frida-core frida-python frida-tools releng/meson
-FRIDA_COMMIT=$(git rev-parse HEAD)
 
-BUILD_MACHINE="linux-arm64-$(releng/detect-variant.sh)"
-echo "build machine: $BUILD_MACHINE"
-[ "$BUILD_MACHINE" = linux-arm64-musl ]
-
-# GCC 14（Alpine 3.21）把若干旧警告升级为错误；Vala 生成的 C 代码和 2023 年的
-# Frida 源码会触发，降级回警告即可。releng/setup-env.sh 只取 CC 的第一个词，
-# 所以用包装脚本传入这些选项。
+# GCC 14（Alpine 3.21）把若干旧警告升级为错误；降级回警告。
 cat > /usr/local/bin/frida-gcc <<'WRAP'
 #!/bin/sh
 exec /usr/bin/gcc -Wno-error=incompatible-pointer-types -Wno-error=implicit-function-declaration -Wno-error=int-conversion -Wno-error=return-mismatch "$@"
@@ -51,24 +50,57 @@ chmod +x /usr/local/bin/frida-gcc
 export CC=/usr/local/bin/frida-gcc
 export CXX=g++
 
-PY=/usr/bin/python3
-PYVER=$($PY -c 'import sys; print("%d.%d" % sys.version_info[:2])')
+mkdir -p /src && cd /src
 
-make "build/tmp_thin-$BUILD_MACHINE/frida-python$PYVER/.frida-stamp" \
-    PYTHON="$PY" \
-    PYTHON_INCDIR="/usr/include/python$PYVER" \
-    2>&1 | tee "$OUT/logs/make.log"
-EXT="$PWD/build/frida_thin-$BUILD_MACHINE/lib/python$PYVER/site-packages/_frida.so"
-ls -la "$EXT"
-file "$EXT"
-readelf -d "$EXT" | grep -E 'NEEDED|SONAME' || true
+if [ "$NEW_BUILD" = 1 ]; then
+    # ---- 新构建系统：frida-python 独立仓库自带 meson，按 frida-core.wrap 拉同版本 frida-core ----
+    if [ ! -d frida-python ]; then
+        git clone --depth 1 --branch "$FRIDA_VERSION" --recurse-submodules --shallow-submodules \
+            https://github.com/frida/frida-python.git frida-python
+    fi
+    cd frida-python
+    FRIDA_COMMIT=$(git rev-parse HEAD)
+    BUILD_MACHINE=linux-arm64-musl
+    rm -rf build dist *.egg-info
+    ./configure 2>&1 | tee "$OUT/logs/configure.log"
+    make 2>&1 | tee "$OUT/logs/make.log"
+    EXT=$(ls build/frida/_frida.* | grep -v '\.pyi$')
+    ls -la "$EXT"
+    file "$EXT"
+    readelf -d "$EXT" | grep -E 'NEEDED|SONAME' || true
+    FRIDA_VERSION="$FRIDA_VERSION" FRIDA_EXTENSION="$PWD/$EXT" \
+        $PY -m pip wheel --no-build-isolation --no-deps --no-cache-dir -w "$WHEELS" .
+    DEPS_VERSION=$(sed -n 's/^version *= *"\(.*\)"/\1/p' releng/deps.toml 2>/dev/null | head -1)
+    cd /src
+else
+    # ---- 旧构建系统（<= 16.1）----
+    if [ ! -d frida ]; then
+        git clone --depth 1 --branch "$FRIDA_VERSION" https://github.com/frida/frida.git frida
+    fi
+    cd frida
+    git submodule update --init --depth 1 frida-gum frida-core frida-python frida-tools releng/meson
+    FRIDA_COMMIT=$(git rev-parse HEAD)
 
-# ---- frida wheel（abi3，cp37 有限 API，源码中 Py_LIMITED_API=0x03070000）----
-cd frida-python
-rm -rf build dist *.egg-info
-FRIDA_VERSION="$FRIDA_VERSION" FRIDA_EXTENSION="$EXT" \
-    $PY -m pip wheel --no-build-isolation --no-deps --no-cache-dir -w "$WHEELS" .
-cd ..
+    BUILD_MACHINE="linux-arm64-$(releng/detect-variant.sh)"
+    echo "build machine: $BUILD_MACHINE"
+    [ "$BUILD_MACHINE" = linux-arm64-musl ]
+
+    make "build/tmp_thin-$BUILD_MACHINE/frida-python$PYVER/.frida-stamp" \
+        PYTHON="$PY" \
+        PYTHON_INCDIR="/usr/include/python$PYVER" \
+        2>&1 | tee "$OUT/logs/make.log"
+    EXT="$PWD/build/frida_thin-$BUILD_MACHINE/lib/python$PYVER/site-packages/_frida.so"
+    ls -la "$EXT"
+    file "$EXT"
+    readelf -d "$EXT" | grep -E 'NEEDED|SONAME' || true
+
+    cd frida-python
+    rm -rf build dist *.egg-info
+    FRIDA_VERSION="$FRIDA_VERSION" FRIDA_EXTENSION="$EXT" \
+        $PY -m pip wheel --no-build-isolation --no-deps --no-cache-dir -w "$WHEELS" .
+    cd ..
+    DEPS_VERSION=$(sed -n 's/^frida_deps_version = //p' releng/deps.mk)
+fi
 ls -la "$WHEELS"
 FRIDA_WHL="$WHEELS/frida-$FRIDA_VERSION-cp37-abi3-linux_aarch64.whl"
 [ -f "$FRIDA_WHL" ]
@@ -106,7 +138,7 @@ cat > "$OUT/build-info.env" <<EOF
 FRIDA_VERSION=$FRIDA_VERSION
 TOOLS_VERSION=$TOOLS_VERSION
 FRIDA_COMMIT=$FRIDA_COMMIT
-FRIDA_DEPS_VERSION=$(sed -n 's/^frida_deps_version = //p' releng/deps.mk)
+FRIDA_DEPS_VERSION=$DEPS_VERSION
 BUILD_MACHINE=$BUILD_MACHINE
 ALPINE_RELEASE=$(cat /etc/alpine-release)
 MUSL_VERSION=$(apk info -v 2>/dev/null | grep '^musl-[0-9]' | head -1)
@@ -115,6 +147,7 @@ PYTHON_VERSION=$($PY -c 'import platform; print(platform.python_version())')
 NODE_VERSION=$(node --version)
 EOF
 cat "$OUT/build-info.env"
-readelf -d "$EXT" | grep NEEDED > "$OUT/frida-ext-needed.txt" || true
-readelf -l "$EXT" | grep -i interpreter >> "$OUT/frida-ext-needed.txt" || true
+EXT_ABS=$(readlink -f "/src/frida-python/$EXT" 2>/dev/null || echo "$EXT")
+readelf -d "$EXT_ABS" | grep NEEDED > "$OUT/frida-ext-needed.txt" || true
+readelf -l "$EXT_ABS" | grep -i interpreter >> "$OUT/frida-ext-needed.txt" || true
 chmod -R a+rwX "$OUT"
