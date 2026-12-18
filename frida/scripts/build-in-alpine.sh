@@ -109,8 +109,14 @@ FRIDA_WHL="$WHEELS/frida-$FRIDA_VERSION-cp37-abi3-linux_aarch64.whl"
 [ -f "$FRIDA_WHL" ]
 
 # ---- frida-tools wheel（PyPI 上 12.2.1 只有 sdist，本地打成纯 Python wheel）----
-$PY -m pip wheel --no-build-isolation --no-deps --no-cache-dir --no-binary frida-tools \
-    -w "$WHEELS" "frida-tools==$TOOLS_VERSION"
+if [ "$NEW_BUILD" = 1 ]; then
+    # frida-tools 13+ 在 PyPI 上有官方纯 Python wheel（sdist 用 meson-python 构建）
+    $PY -m pip download --no-cache-dir --no-deps --only-binary=:all: \
+        -d "$WHEELS" "frida-tools==$TOOLS_VERSION"
+else
+    $PY -m pip wheel --no-build-isolation --no-deps --no-cache-dir --no-binary frida-tools \
+        -w "$WHEELS" "frida-tools==$TOOLS_VERSION"
+fi
 
 # ---- 其余依赖：只取 wheel，frida/frida-tools 固定为本地产物 ----
 $PY -m pip download --no-cache-dir --only-binary=:all: \
