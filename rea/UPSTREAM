@@ -2,7 +2,7 @@
 REA_UPSTREAM_REPO=https://github.com/morluto/rea.git
 REA_UPSTREAM_TAG=rea-agents-7.0.0
 REA_UPSTREAM_COMMIT=fc6867c5145d81031fe7637a56b75e4b720f20c9
-REA_ISH_VERSION=7.0.0-ish.3
+REA_ISH_VERSION=7.0.0-ish.4
 # radare2 built from source for Alpine 3.21 aarch64 musl (Alpine 3.21 only has
 # 5.9.8, affected by the code execution on crafted files fixed in 6.2.2);
 # installed under R2_PREFIX, next to (not over) any apk radare2.

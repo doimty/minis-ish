@@ -20,7 +20,7 @@
 # /usr/share/doc/rea-radare2/FILES, /usr/share/doc/rea-r2ghidra/FILES.
 set -eu
 
-REA_ISH_VERSION=7.0.0-ish.3
+REA_ISH_VERSION=7.0.0-ish.4
 REPO=doimty/minis-ish
 TAG=rea-v$REA_ISH_VERSION
 NAME=rea-ish-$REA_ISH_VERSION-alpine3.21-aarch64.tar.zst

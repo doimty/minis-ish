@@ -23,16 +23,16 @@
 在线安装（下载 Release 包并校验 `SHA256SUMS`）：
 
 ```sh
-wget -O install.sh https://github.com/doimty/minis-ish/releases/download/rea-v7.0.0-ish.3/install.sh
+wget -O install.sh https://github.com/doimty/minis-ish/releases/download/rea-v7.0.0-ish.4/install.sh
 sh install.sh                 # 装 REA + radare2 6.2.6 + r2ghidra
 sh install.sh --no-r2ghidra   # 不装 r2ghidra（伪代码用 pdc）
 sh install.sh --with-frida    # 同时装 Frida 17.32.1 客户端（frida-v17.32.1 的 ZIP）
 ```
 
-离线安装：把 Release 中的 `install.sh`、`rea-ish-7.0.0-ish.3-alpine3.21-aarch64.tar.zst`、`rea-radare2-6.2.6-alpine3.21-aarch64.tar.zst`、`rea-r2ghidra-6.2.6-alpine3.21-aarch64.tar.zst`、`SHA256SUMS` 放在同一目录：
+离线安装：把 Release 中的 `install.sh`、`rea-ish-7.0.0-ish.4-alpine3.21-aarch64.tar.zst`、`rea-radare2-6.2.6-alpine3.21-aarch64.tar.zst`、`rea-r2ghidra-6.2.6-alpine3.21-aarch64.tar.zst`、`SHA256SUMS` 放在同一目录：
 
 ```sh
-sh install.sh --bundle rea-ish-7.0.0-ish.3-alpine3.21-aarch64.tar.zst
+sh install.sh --bundle rea-ish-7.0.0-ish.4-alpine3.21-aarch64.tar.zst
 ```
 
 包旁边有 `SHA256SUMS` 时安装器会先校验。离线安装仍需要 `apk add` 运行依赖；完全断网时先装好依赖再加 `--no-apk`。
@@ -102,8 +102,8 @@ sh install.sh --bundle rea-ish-7.0.0-ish.3-alpine3.21-aarch64.tar.zst
 工作流：[`.github/workflows/rea-build.yml`](../.github/workflows/rea-build.yml)。先跑 `radare2` job，再跑主构建（需要它的产物），最后 `ish-guest` job 在真 ish 里测试。`rea/**` 或工作流文件改动推到 main 时自动构建；手动触发（`workflow_dispatch`，输入 `release` 默认 false）或推送 tag `rea-v*` 时另外发布 Release。
 
 0. `scripts/build-radare2.sh`（`alpine:3.21` 容器，不装 apk radare2）：克隆 radare2 `6.2.6` 并校验提交 → `CFLAGS="-O2 -march=armv8-a -fstack-clash-protection" ./configure --prefix=/opt/radare2 --with-rpath --without-ptrace-wrap`（自带 capstone v5，无 libuv / OpenSSL）→ `make install` → 去掉头文件、静态库、man，strip → 打成 `rea-radare2-6.2.6-alpine3.21-aarch64.tar.zst`（解压到 `/`，含 `/usr/local/bin` 链接）。同一容器里接着跑 `scripts/build-r2ghidra.sh`：克隆 r2ghidra `6.2.6` 并校验提交 → 对 `/opt/radare2` 的头文件配置 → 处理器列表用上游 `ghidra-processors.txt.x86arm`（AARCH64、ARM、x86）→ 编插件和 `.sla` → 打成 `rea-r2ghidra-6.2.6-alpine3.21-aarch64.tar.zst`。`scripts/test-radare2.sh` 在全新容器里只解压这两个包：检查版本、路径、只依赖 musl、`aaa` / `pdf`、`r2_ida_mcp.py` 读的 JSON 字段（`ij`、`aflj`、`izj`、`iSSj`、`afij`、`pdfj`、`axffj`、`axtj`）和 `-q0` 管道协议，再用 gcc / clang 编测试目标跑 `pdg`。结果按 `UPSTREAM` 和两个构建脚本缓存。
-1. `scripts/build-package.sh`（runner 本机，Node 24.22.1 = 上游 `.nvmrc`；上游源码构建脚本要求这个版本，Alpine 3.21 的 Node 22 不行，产物是纯 JS）：浅克隆上游 tag 并校验提交 → 打补丁、覆盖 overlay → `npm ci`、编译 TypeScript、生成技能元数据 → 去掉 bundleDependencies / shrinkwrap 和 npm `frida` → `npm pack` 得到 `rea-agents-7.0.0-ish.3.tgz`。
-2. `scripts/bundle-alpine.sh`（`alpine:3.21` 容器）：装进 `/opt/rea-ish`（依赖按 musl 解析）、从源码编 node-pty、用 frida-shim 替换 `frida` 模块、写 `BUILD-INFO.json`，打成 `rea-ish-7.0.0-ish.3-alpine3.21-aarch64.tar.zst`（解压到 `/`）。
+1. `scripts/build-package.sh`（runner 本机，Node 24.22.1 = 上游 `.nvmrc`；上游源码构建脚本要求这个版本，Alpine 3.21 的 Node 22 不行，产物是纯 JS）：浅克隆上游 tag 并校验提交 → 打补丁、覆盖 overlay → `npm ci`、编译 TypeScript、生成技能元数据 → 去掉 bundleDependencies / shrinkwrap 和 npm `frida` → `npm pack` 得到 `rea-agents-7.0.0-ish.4.tgz`。
+2. `scripts/bundle-alpine.sh`（`alpine:3.21` 容器）：装进 `/opt/rea-ish`（依赖按 musl 解析）、从源码编 node-pty、用 frida-shim 替换 `frida` 模块、写 `BUILD-INFO.json`，打成 `rea-ish-7.0.0-ish.4-alpine3.21-aarch64.tar.zst`（解压到 `/`）。
 3. `scripts/test-alpine.sh`（**全新** `alpine:3.21` 容器）：按用户流程 `install.sh --bundle` 安装（连同旁边的 radare2 和 r2ghidra 包）→ doctor → 伪代码引擎（`pdg` / 回退 / `pdc`） → gcc 编测试 ELF → stdio MCP 冒烟（含隐藏工具检查）→ CLI 反编译 → frida-shim（mock）→ Frida 走 REA MCP（mock）→ HTTP MCP。随后在另一个全新容器里先 `apk add radare2`（Alpine 的 5.9.8）、再用 `install.sh --with-frida`（真实下载 `frida-v17.32.1` 的 ZIP）跑一遍，确认 apk radare2 被卸载替换、Frida 客户端能被 shim 加载、Frida 工具出现。
 3b. `ish-guest` job（`macos-26`）：用 `aojit/scripts/build_recorder.sh` 编出的 CLI ish（`aojit/images.json` 里的 ish-arm64 提交 + Minis Root 的补丁，JIT 开，与 App 同一内核；与 AOJIT 录制共用缓存）和 `aojit/scripts/prepare_rootfs.sh` 做的 App rootfs（Alpine 3.21 minirootfs），在 ish 里：`apk add` 运行依赖 → 解压两个包 → `r2 -v`、打开 ELF、`aaa`、`pdf`、`pdg` → `r2_ida_mcp.py` 的 `pdg` / 回退 / `pdc` → 再在装了 apk radare2 5.9.8 的同一 rootfs 上跑 `install.sh --bundle` 和 `rea-ish decompile`（`scripts/test-ish-guest.sh`）。不录制 AOJIT。
 4. 上传 artifact；发布时生成 `SHA256SUMS` 并上传到 Release，说明取自 [`CHANGES.md`](CHANGES.md) 中当前版本一节。
@@ -113,18 +113,18 @@ sh install.sh --bundle rea-ish-7.0.0-ish.3-alpine3.21-aarch64.tar.zst
 ```sh
 OUT=$PWD/out sh rea/scripts/build-radare2.sh && OUT=$PWD/out sh rea/scripts/build-r2ghidra.sh   # Alpine 3.21
 OUT=$PWD/out sh rea/scripts/build-package.sh                                   # Node 24.22.1
-OUT=$PWD/out sh rea/scripts/bundle-alpine.sh out/rea-agents-7.0.0-ish.3.tgz   # Alpine 3.21
-OUT=$PWD/out sh rea/scripts/test-alpine.sh out/rea-ish-7.0.0-ish.3-alpine3.21-aarch64.tar.zst
+OUT=$PWD/out sh rea/scripts/bundle-alpine.sh out/rea-agents-7.0.0-ish.4.tgz   # Alpine 3.21
+OUT=$PWD/out sh rea/scripts/test-alpine.sh out/rea-ish-7.0.0-ish.4-alpine3.21-aarch64.tar.zst
 ```
 
-## Release `rea-v7.0.0-ish.3`
+## Release `rea-v7.0.0-ish.4`
 
 | 附件 | 内容 |
 | --- | --- |
-| `rea-ish-7.0.0-ish.3-alpine3.21-aarch64.tar.zst` | 离线安装包（`/opt/rea-ish`，含 musl 依赖） |
+| `rea-ish-7.0.0-ish.4-alpine3.21-aarch64.tar.zst` | 离线安装包（`/opt/rea-ish`，含 musl 依赖） |
 | `rea-radare2-6.2.6-alpine3.21-aarch64.tar.zst` | radare2 6.2.6（`/opt/radare2` + `/usr/local/bin` 链接），Alpine 3.21 aarch64 musl |
 | `rea-r2ghidra-6.2.6-alpine3.21-aarch64.tar.zst` | r2ghidra 插件 + SLEIGH 规格（AARCH64 / ARM / x86），对应上面的 radare2 6.2.6 |
-| `rea-agents-7.0.0-ish.3.tgz` | 打过补丁的 npm 包（不含依赖） |
+| `rea-agents-7.0.0-ish.4.tgz` | 打过补丁的 npm 包（不含依赖） |
 | `install.sh` | 安装器 |
 | `mcp-stdio.json`、`mcp-http.json` | Minis MCP 配置示例 |
 | `SHA256SUMS` | 以上附件的 sha256 |
