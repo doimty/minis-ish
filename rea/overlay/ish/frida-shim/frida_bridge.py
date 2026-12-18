@@ -14,6 +14,8 @@ from __future__ import annotations
 
 import base64
 import json
+import os
+import re
 import sys
 import threading
 
@@ -33,6 +35,33 @@ except Exception as exc:  # noqa: BLE001
     emit({"event": "fatal", "error": {"type": type(exc).__name__,
                                       "message": "frida Python module is unavailable: %s" % exc}})
     sys.exit(3)
+
+
+# Frida 17 no longer bundles the ObjC / Swift / Java bridges into scripts
+# created through the API. The frida-v17.32.1 bundle installs a prebuilt
+# iife build of all three (globals ObjC, Swift, Java); prepend it to scripts
+# that use one of those globals without importing a bridge themselves.
+# REA_FRIDA_BRIDGES=<path> overrides the file, REA_FRIDA_BRIDGES= (empty) disables.
+_BRIDGES_DEFAULT = "/usr/share/frida/bridges/frida-bridges.js"
+_bridges_cache = {}
+_USES_BRIDGE = re.compile(r"\b(ObjC|Swift|Java)\s*[.\[(]")
+_IMPORTS_BRIDGE = re.compile(r"frida-(objc|swift|java)-bridge")
+
+
+def with_bridges(source):
+    path = os.environ.get("REA_FRIDA_BRIDGES", _BRIDGES_DEFAULT)
+    if not path or source.startswith("\U0001F4E6"):  # empty = off; skip compiled ESM bundles
+        return source
+    if not _USES_BRIDGE.search(source) or _IMPORTS_BRIDGE.search(source):
+        return source
+    if path not in _bridges_cache:
+        try:
+            with open(path, encoding="utf-8") as f:
+                _bridges_cache[path] = f.read()
+        except OSError:
+            _bridges_cache[path] = None
+    bridges = _bridges_cache[path]
+    return source if bridges is None else bridges + "\n;\n" + source
 
 
 def _bool(value):
@@ -123,7 +152,7 @@ class Bridge:
     def op_create_script(self, a):
         session = self.sessions[a["session"]]
         kwargs = {"name": a["name"]} if a.get("name") else {}
-        script = session.create_script(a["source"], **kwargs)
+        script = session.create_script(with_bridges(a["source"]), **kwargs)
         h = self.handle()
         self.scripts[h] = script
 

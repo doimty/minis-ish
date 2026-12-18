@@ -102,6 +102,9 @@ fi
 rm -rf /opt/rea-ish.old
 mkdir -p /usr/local/bin
 ln -sf /opt/rea-ish/bin/rea-ish /usr/local/bin/rea-ish
+for doc in /opt/rea-ish/lib/node_modules/rea-agents/ish/FRIDA-USAGE.md; do
+  [ -f "$doc" ] && { mkdir -p /usr/share/doc/rea-ish; cp "$doc" /usr/share/doc/rea-ish/; }
+done
 
 if [ -n "$with_frida" ]; then
   if python3 -P -c 'import frida, sys; sys.exit(0 if frida.__version__.startswith("17.32.1") else 1)' 2>/dev/null; then
